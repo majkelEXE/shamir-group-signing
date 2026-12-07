@@ -12,32 +12,39 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 )
 
 from client import demo
-from common.crypto.serialization import serialize_share
+from common.crypto.keys import public_key_to_fingerprint
 from client.app.storage.keys import export_public_key, import_public_key
-from client.app.storage.shares import read_share
+from client.app.storage.shares import export_encrypted_share, read_encrypted_share
+from client.tests.conftest import DEMO_PASSWORD
+
+
+pytestmark = pytest.mark.usefixtures("demo_prompts")
 
 
 @pytest.fixture
-def signing_input(tmp_path, monkeypatch):
+def signing_input(tmp_path, monkeypatch, demo_prompts):
     monkeypatch.chdir(tmp_path)
     keyset = tmp_path / "keyset"
     assert demo.main(["generate", str(keyset)]) == 0
+    demo_prompts.clear()
     documents = tmp_path / "documents"
     documents.mkdir()
     document = documents / "annual report.pdf"
     document.write_bytes(b"\x00\xffSynthetic document\r\n")
     arguments = [
         "sign", str(document), str(keyset / "public.pem"),
-        *(str(keyset / f"share-{index}.json") for index in (1, 3, 5)),
+        *(str(keyset / f"share-{index}.share") for index in (1, 3, 5)),
     ]
     return document, keyset / "public.pem", arguments
 
 
-def test_generate_sign_verify_uses_working_directory(tmp_path, signing_input):
+def test_generate_sign_verify_uses_working_directory(tmp_path, signing_input, demo_prompts):
     document, public_key, arguments = signing_input
     original_document = document.read_bytes()
 
     assert demo.main(arguments) == 0
+
+    assert demo_prompts == [f"Password for share-{index}.share: " for index in (1, 3, 5)]
 
     signature = tmp_path / "annual report.pdf.sig"
     assert signature.is_file()
@@ -70,35 +77,49 @@ def test_existing_default_signature_is_preserved(tmp_path, signing_input):
     assert not (document.parent / "annual report.pdf.sig").exists()
 
 
-@pytest.mark.parametrize("failure", ["insufficient", "duplicate", "key-id", "field", "reconstructed-key"])
-def test_invalid_shares_do_not_produce_signature(tmp_path, signing_input, failure):
+@pytest.mark.parametrize(
+    "failure",
+    ["insufficient", "duplicate", "wrong-password", "modified-file", "key-id", "reconstructed-key"],
+)
+def test_invalid_shares_do_not_produce_signature(
+    tmp_path, signing_input, monkeypatch, capsys, failure
+):
     document, public_key_path, arguments = signing_input
     if failure == "insufficient":
         arguments = arguments[:-1]
     elif failure == "duplicate":
         arguments = [*arguments[:-1], arguments[3]]
+    elif failure == "wrong-password":
+        monkeypatch.setattr(demo, "getpass", lambda prompt="": DEMO_PASSWORD + "!")
+    elif failure == "modified-file":
+        path = Path(arguments[3])
+        payload = json.loads(path.read_bytes())
+        payload["label"] = "Modified label"
+        path.write_text(json.dumps(payload))
     else:
         wrong_scalar = 1
         expected = import_public_key(public_key_path)
         if ec.derive_private_key(1, expected.curve).public_key().public_numbers() == expected.public_numbers():
             wrong_scalar = 2
+        unrelated_key_id = public_key_to_fingerprint(
+            ec.derive_private_key(69, ec.SECP256R1()).public_key()
+        )
         for filename in arguments[3:]:
             path = Path(filename)
-            if failure == "field":
-                # serialize_share() refuses a foreign field, so edit the stored JSON.
-                payload = json.loads(path.read_bytes())
-                payload["field"] = format(ec.SECP384R1().group_order, "x")
-                path.write_text(json.dumps(payload))
-                continue
-            share = read_share(path)
+            share = read_encrypted_share(path, DEMO_PASSWORD)
             if failure == "key-id":
-                share = replace(share, key_id="unrelated-key")
+                share = replace(share, key_id=unrelated_key_id)
             else:
                 # A constant polynomial reconstructs a valid but unrelated key.
                 share = replace(share, y=wrong_scalar)
-            path.write_bytes(serialize_share(share))
+            path.unlink()
+            export_encrypted_share(path, share, DEMO_PASSWORD)
+    capsys.readouterr()
 
     assert demo.main(arguments) == 2
+
+    if failure in {"wrong-password", "modified-file"}:
+        assert "Incorrect password or damaged share file" in capsys.readouterr().err
 
     assert not (tmp_path / "annual report.pdf.sig").exists()
     assert not (document.parent / "annual report.pdf.sig").exists()

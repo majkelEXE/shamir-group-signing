@@ -212,10 +212,14 @@ python3 -m client.demo generate keyset --threshold 3 --shares 5
 `generate DIRECTORY [--threshold K] [--shares N]` generates a fresh P-256 key
 pair and splits the private scalar into `N` shares with threshold `K`. Defaults
 are 3 of 5. The output directory is created if missing; an existing directory
-is also accepted. The generated files are:
+is also accepted.
+
+Before the key is generated, the command asks twice for a separate password for
+each share, with at least 8 characters. The generated files are:
 
 - `public.pem`: PEM public key using SubjectPublicKeyInfo
-- `share-1.json` through `share-N.json`: individual, unencrypted JSON shares
+- `share-1.share` through `share-N.share`: individual shares, each encrypted
+  with its own password (Argon2id and AES-256-GCM)
 
 Existing output paths are rejected without overwriting them. Unrelated files
 in the directory are preserved. On failure, the command attempts to remove
@@ -227,11 +231,12 @@ it; an existing directory is retained.
 
 ```sh
 python3 -m client.demo sign document.pdf keyset/public.pem \
-  keyset/share-1.json keyset/share-3.json keyset/share-5.json
+  keyset/share-1.share keyset/share-3.share keyset/share-5.share
 ```
 
-`sign DOCUMENT PUBLIC_KEY SHARE [SHARE ...] [--output SIGNATURE]` loads the
-selected shares and reconstructs the private key. At least `K` distinct shares
+`sign DOCUMENT PUBLIC_KEY SHARE [SHARE ...] [--output SIGNATURE]` asks for the
+password of each selected share, decrypts the shares and reconstructs the
+private key. An incorrect password or a modified share file stops signing. At least `K` distinct shares
 with compatible metadata are required. Their key IDs and fields must match the
 supplied public key.
 

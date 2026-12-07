@@ -1,11 +1,17 @@
-"""CLI generation preserves existing files and cleans up failed exports."""
+"""CLI generation encrypts shares, preserves existing files and cleans up failed exports."""
 
+import json
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
 from client import demo
+from client.app.storage.shares import read_encrypted_share, read_share_header
+from client.tests.conftest import DEMO_PASSWORD
+
+
+pytestmark = pytest.mark.usefixtures("demo_prompts")
 
 
 @pytest.mark.parametrize("directory_state", ["new", "empty", "with_files"])
@@ -18,14 +24,14 @@ def test_generation_accepts_new_and_existing_directories(tmp_path, directory_sta
 
     assert demo.main(["generate", str(directory), "--threshold", "3", "--shares", "5"]) == 0
 
-    expected = {"public.pem", *(f"share-{index}.json" for index in range(1, 6))}
+    expected = {"public.pem", *(f"share-{index}.share" for index in range(1, 6))}
     if directory_state == "with_files":
         expected.add("notes.txt")
         assert (directory / "notes.txt").read_bytes() == b"Existing unrelated file"
     assert {path.name for path in directory.iterdir()} == expected
 
 
-@pytest.mark.parametrize("existing_name", ["public.pem", "share-3.json"])
+@pytest.mark.parametrize("existing_name", ["public.pem", "share-3.share"])
 def test_generation_preserves_colliding_and_unrelated_files(tmp_path, existing_name):
     directory = tmp_path / "keyset"
     directory.mkdir()
@@ -75,14 +81,14 @@ def test_failed_share_export_cleans_only_new_outputs(tmp_path, monkeypatch, dire
     if directory_exists:
         directory.mkdir()
         (directory / "notes.txt").write_bytes(b"Existing unrelated file")
-    real_export_share = demo.export_share
+    real_export_share = demo.export_encrypted_share
 
-    def failing_export(path, share):
-        if path.name == "share-2.json":
+    def failing_export(path, share, password, label=""):
+        if path.name == "share-2.share":
             raise OSError("Simulated share export failure")
-        real_export_share(path, share)
+        real_export_share(path, share, password, label)
 
-    monkeypatch.setattr(demo, "export_share", failing_export)
+    monkeypatch.setattr(demo, "export_encrypted_share", failing_export)
 
     assert demo.main(["generate", str(directory)]) == 2
 
@@ -157,3 +163,54 @@ def test_generation_creates_parent_directories_with_owner_only_access(tmp_path):
 
     for path in (parent, directory):
         assert path.stat().st_mode & 0o077 == 0
+
+
+def test_generated_shares_are_encrypted_with_entered_passwords(tmp_path, demo_prompts):
+    directory = tmp_path / "keyset"
+
+    assert demo.main(["generate", str(directory), "--threshold", "2", "--shares", "3"]) == 0
+
+    assert demo_prompts == [
+        prompt
+        for index in range(1, 4)
+        for prompt in (
+            f"New password for share-{index}.share: ",
+            f"Repeat the password for share-{index}.share: ",
+        )
+    ]
+    for index in range(1, 4):
+        path = directory / f"share-{index}.share"
+        assert "y" not in json.loads(path.read_bytes())
+        assert read_share_header(path).label == f"Demo share {index} of 3"
+        assert read_encrypted_share(path, DEMO_PASSWORD).threshold == 2
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [["short", "short"], [DEMO_PASSWORD, DEMO_PASSWORD + "!"]],
+    ids=["too-short", "mismatch"],
+)
+def test_rejected_password_creates_no_files(tmp_path, monkeypatch, capsys, answers):
+    directory = tmp_path / "keyset"
+    replies = iter(answers)
+    monkeypatch.setattr(demo, "getpass", lambda prompt="": next(replies))
+    generated = []
+    monkeypatch.setattr(demo, "generate_key_pair", lambda: generated.append(True))
+
+    assert demo.main(["generate", str(directory)]) == 2
+
+    assert not directory.exists()
+    assert generated == []
+    assert "Error: Password" in capsys.readouterr().err
+
+
+def test_end_of_input_at_password_prompt_is_reported(tmp_path, monkeypatch, capsys):
+    def no_input(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr(demo, "getpass", no_input)
+
+    assert demo.main(["generate", str(tmp_path / "keyset")]) == 2
+
+    assert "No password was entered" in capsys.readouterr().err
+    assert not (tmp_path / "keyset").exists()

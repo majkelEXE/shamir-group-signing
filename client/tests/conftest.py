@@ -1,8 +1,35 @@
-"""File-output fault injection shared by the client tests."""
+"""File-output fault injection and demo password prompts shared by the client tests."""
 
 from pathlib import Path
 
 import pytest
+
+from client import demo
+from common.crypto import share_encryption
+
+
+DEMO_PASSWORD = "demo-password"
+
+
+@pytest.fixture
+def demo_prompts(monkeypatch):
+    """Answer every demo password prompt with DEMO_PASSWORD and record the prompts.
+
+    Shares are encrypted with the cheapest accepted KDF parameters to keep the
+    demo tests fast; the default parameters are covered by the crypto tests.
+    """
+    prompts = []
+
+    def answer(prompt=""):
+        prompts.append(prompt)
+        return DEMO_PASSWORD
+
+    monkeypatch.setattr(demo, "getpass", answer)
+    monkeypatch.setattr(
+        share_encryption, "DEFAULT_KDF_PARAMS",
+        share_encryption.KdfParams(time_cost=1, memory_cost=19 * 1024, parallelism=1),
+    )
+    return prompts
 
 
 @pytest.fixture
