@@ -2,8 +2,9 @@
 
 ## Scope
 
-ECDSA key generation and validation, share serialization, document signing,
-signature verification, SSS splitting and key reconstruction.
+ECDSA key generation and validation, share serialization, password-based share
+encryption, document signing, signature verification, SSS splitting and key
+reconstruction.
 
 The signing workflow reconstructs the complete private key from SSS shares on
 the server, then uses that key for ECDSA signing.
@@ -300,8 +301,8 @@ has the following JSON representation, formatted here for readability:
 public-key fingerprint instead.
 
 **Security:** This JSON contains a plaintext share. Serialization provides no
-encryption, integrity protection, or peer authentication. The current demo also
-exports plaintext JSON files through `client.app.storage.shares`.
+encryption, integrity protection, or peer authentication. Share files written by
+the demo encrypt this JSON as described in [Share encryption](#share-encryption).
 
 ## SSS functions
 
@@ -444,6 +445,205 @@ including a field other than the P-256 group order.
 **Security:** Successful decoding establishes structural validity, not the
 share's origin, integrity, or association with a trusted public key.
 
+## Share encryption
+
+Defined in `common.crypto.share_encryption`. Each share is protected with its
+own password. Files have a JSON envelope: the share is serialized with
+`serialize_share()` and encrypted with AES-256-GCM, using a 256-bit key derived
+from the password with Argon2id. Every envelope field except the ciphertext is
+authenticated as AES-GCM associated data.
+
+### Encrypted file format: version 1
+
+The file is a UTF-8 JSON object of at most `MAX_ENCRYPTED_SHARE_BYTES = 8192`
+bytes, containing exactly these fields:
+
+| JSON field | JSON type | Value or constraint |
+| --- | --- | --- |
+| `format` | string | Exactly `"sss-share-encrypted"`. |
+| `version` | integer | Exactly `1`; `true` and `1.0` are rejected. |
+| `key_id` | string | Public-key fingerprint: exactly 64 lowercase hexadecimal characters. Must equal the `key_id` of the encrypted share. |
+| `label` | string | Description for the user, at most `MAX_LABEL_LENGTH = 64` characters. Control characters (`Cc`) and surrogates (`Cs`) are rejected. May be empty. |
+| `kdf` | object | Exactly `name`, `salt`, `time_cost`, `memory_cost` and `parallelism`. |
+| `kdf.name` | string | Exactly `"argon2id"`. |
+| `kdf.salt` | string | 16 random bytes, canonical padded base64. |
+| `kdf.time_cost` | integer | Argon2id iterations, `1` to `10`. |
+| `kdf.memory_cost` | integer | Argon2id memory in KiB, `19456` (19 MiB) to `1048576` (1 GiB). |
+| `kdf.parallelism` | integer | Argon2id lanes, `1` to `16`. |
+| `cipher` | object | Exactly `name` and `nonce`. |
+| `cipher.name` | string | Exactly `"AES-256-GCM"`. |
+| `cipher.nonce` | string | 12 random bytes, canonical padded base64. |
+| `ciphertext` | string | AES-GCM output of the version 1 share JSON, with the 16-byte tag appended, canonical padded base64. |
+
+New files use `DEFAULT_KDF_PARAMS`: `time_cost=3`, `memory_cost=65536` (64 MiB)
+and `parallelism=4`, the second recommended option of RFC 9106. The KDF ranges
+are checked before any key is derived: the lower bounds follow the OWASP
+minimum, and the upper bounds stop a crafted file from making the application
+allocate excessive memory or run for minutes, while leaving room to raise the
+defaults later.
+
+The associated data is the envelope without `ciphertext`, encoded as compact
+UTF-8 JSON with sorted keys. The reader rebuilds it from the parsed values, so a
+file whose whitespace or field order changed still decrypts, while a changed
+value is detected. The writer produces the same canonical form. Base64 values
+must be canonical, so each byte string has exactly one accepted encoding.
+
+Example, formatted here for readability, with shortened base64 values:
+
+```json
+{
+  "cipher": {"name": "AES-256-GCM", "nonce": "q1Xb...=="},
+  "ciphertext": "8Zk3...",
+  "format": "sss-share-encrypted",
+  "kdf": {
+    "memory_cost": 65536,
+    "name": "argon2id",
+    "parallelism": 4,
+    "salt": "J2c0...==",
+    "time_cost": 3
+  },
+  "key_id": "3f6a...c91e",
+  "label": "Demo share 1 of 5",
+  "version": 1
+}
+```
+
+### Passwords
+
+Passwords are Python strings. Before deriving a key, they are normalized to
+Unicode NFC and encoded as UTF-8, so the same visible password produces the same
+key whether the input method composes characters (`ą` as `U+0105`) or decomposes
+them (`a` followed by `U+0328`). A new password must have at least
+`MIN_PASSWORD_LENGTH = 8` characters, counted after normalization. Decryption
+does not check the length: any string is tried, and a wrong one fails as a wrong
+password.
+
+### Types
+
+`KdfParams` is a frozen dataclass with the fields `time_cost`, `memory_cost`
+(KiB) and `parallelism`. Its defaults are those of `DEFAULT_KDF_PARAMS`.
+Creating it raises `TypeError` for a value that is not an `int` (booleans
+included) and `ValueError` for a value outside the ranges above.
+
+`ShareHeader` is a frozen dataclass with the fields `key_id: str`,
+`label: str` and `kdf: KdfParams`. It holds the plaintext metadata of an
+encrypted file, so the application can show which share a file holds before
+asking for its password.
+
+`ShareDecryptionError` is a subclass of `ValueError` raised when AES-GCM
+authentication fails. AES-GCM cannot tell an incorrect password from a modified
+file, so neither can this error. Catching `ValueError` also catches it.
+
+### `validate_password`
+
+Checks a new share password, so a caller can reject it before doing any work
+that depends on it, such as generating a key.
+
+```python
+validate_password(
+    password: object,
+) -> str
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `password` | `str` | Password entered for a new share. |
+
+**Returns:** The NFC form of the password. `encrypt_share()` applies the same
+check, so validating first is optional, but it lets the caller report a short
+password early.
+
+**Errors:** Raises `TypeError` for a non-string password and `ValueError` for
+a password shorter than 8 characters after normalization.
+
+### `encrypt_share`
+
+Encrypts one share and returns the contents of its file.
+
+```python
+encrypt_share(
+    share: Share,
+    password: str,
+    label: str = "",
+) -> bytes
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `share` | `Share` | Share accepted by `serialize_share()`, whose `key_id` is a public-key fingerprint. |
+| `password` | `str` | Password protecting this share; checked with `validate_password()`. |
+| `label` | `str` | Optional description shown before decryption. |
+
+**Returns:** Compact UTF-8 JSON bytes in the version 1 encrypted format. A new
+salt and nonce are generated with `secrets.token_bytes()` on every call, so the
+same inputs never produce the same output. Files are always written with
+`DEFAULT_KDF_PARAMS`.
+
+**Errors:** Propagates `TypeError` and `ValueError` from `serialize_share()`.
+Raises `TypeError` for a non-string key ID, label or password, and `ValueError`
+for a key ID that is not a fingerprint, an invalid label or a short password.
+
+**Security:** Key derivation deliberately takes about 64 MiB of memory and a
+noticeable fraction of a second. The password and the derived key are not
+stored. Python cannot guarantee that their memory is erased.
+
+### `read_share_header`
+
+Validates an encrypted file and returns its plaintext metadata without a
+password.
+
+```python
+read_share_header(
+    data: bytes,
+) -> ShareHeader
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | Contents of one encrypted share file. |
+
+**Returns:** A `ShareHeader` with the file's key ID, label and KDF parameters.
+
+**Errors:** Raises `TypeError` when `data` is not `bytes`, and `ValueError` for
+a file that does not follow the version 1 format: invalid UTF-8 or JSON,
+duplicate, missing or extra fields, an unsupported format, version, KDF or
+cipher, out-of-range KDF parameters, an invalid key ID or label, non-canonical
+base64, wrong salt or nonce lengths, a ciphertext no longer than the tag, or
+more than 8192 bytes. A plaintext `sss-share` file is rejected too.
+
+**Security:** The header is not authenticated until the file has been decrypted
+successfully. Treat the label and key ID returned here as unverified input.
+
+### `decrypt_share`
+
+Decrypts and validates one share.
+
+```python
+decrypt_share(
+    data: bytes,
+    password: str,
+) -> Share
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | Contents of one encrypted share file. |
+| `password` | `str` | Password of this share. |
+
+**Returns:** The decrypted `Share`, validated with `deserialize_share()`.
+
+**Errors:** The file is validated as in `read_share_header()` before any key
+is derived, so a malformed file raises `ValueError` without the cost of
+Argon2id. A non-string password raises `TypeError`. An incorrect password or a
+change to any authenticated field or to the ciphertext raises
+`ShareDecryptionError`. A decrypted share whose `key_id` differs from the
+header's raises `ValueError`.
+
+**Security:** Successful decryption proves that the file was written by someone
+who knew the password and was not changed afterwards. It does not prove that the
+share belongs to a trusted public key: compare its key ID with the key's
+fingerprint before reconstruction, as for any share.
+
 ## Tests
 
 Run the suite from the repository root in the configured virtual environment:
@@ -458,6 +658,7 @@ python3 -m pytest common/tests client/tests/test_signing_workflow.py -q
 | [test_sss.py](../common/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
 | [test_signatures.py](../common/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
 | [test_serialization.py](../common/tests/test_serialization.py) | Version 1 JSON schema, large integers, rejection of shares on other curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |
+| [test_share_encryption.py](../common/tests/test_share_encryption.py) | Round trips, the documented file format and default KDF parameters, a new salt and nonce on every call, NFC password normalization and length counting, reformatted files, wrong passwords, detection of a change to any authenticated field or the ciphertext, a mismatched inner key ID, rejection of malformed, non-canonical, duplicate-key and oversized files before key derivation, and label, key ID and KDF parameter bounds. |
 | [test_signing_workflow.py](../client/tests/test_signing_workflow.py) | Binary document reading, serialized-share reconstruction, public-key validation, signing, verification, and changed-document rejection at the minimum and maximum valid scalars. |
 
 
@@ -470,9 +671,11 @@ python3 -m pytest common/tests client/tests/test_signing_workflow.py -q
   key for every group and never splits the same key twice, so `key_id`
   identifies both the key and its share set. Callers must keep this
   invariant; reconstruction cannot distinguish two splits of the same key.
-- Serialization and the current demo's share-file storage use plaintext.
-  Authenticated share encryption and password-based file protection remain
-  to be integrated. Shares travel between the client and the server only
-  over TLS.
+- Share files are protected only by their passwords. An attacker who copies a
+  file can try passwords offline; Argon2id makes each attempt expensive but does
+  not stop a weak password from being found. Shares travel between the client
+  and the server only over TLS.
+- The encrypted header (key ID, label, KDF parameters) is readable without the
+  password and is authenticated only by a successful decryption.
 - Callers control the lifetime of private keys, scalars, and share objects.
   Releasing Python references does not guarantee that their memory is erased.

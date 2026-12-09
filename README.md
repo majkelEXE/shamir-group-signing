@@ -157,7 +157,8 @@ common/                    used by both the server and the client
 │   ├── sss.py             Shamir Secret Sharing: Share, split_secret, reconstruct_secret
 │   ├── keys.py            ECDSA key generation, key ID and key validation
 │   ├── signatures.py      ECDSA/SHA-256 signing and verification
-│   └── serialization.py   JSON format of a share
+│   ├── serialization.py   JSON format of a share
+│   └── share_encryption.py password-based encryption of a share file
 └── tests/
 
 server/

@@ -5,7 +5,7 @@ derived from the share password with Argon2id, and wrapped in a JSON envelope. E
 envelope field except the ciphertext is authenticated as AES-GCM associated data.
 
 Public API: KdfParams, ShareHeader, ShareDecryptionError, encrypt_share,
-read_share_header and decrypt_share.
+validate_password, read_share_header and decrypt_share.
 """
 
 import base64
