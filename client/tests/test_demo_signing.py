@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 from client import demo
 from common.crypto.keys import public_key_to_fingerprint
 from client.app.storage.keys import export_public_key, import_public_key
-from client.app.storage.shares import export_encrypted_share, read_encrypted_share
+from client.app.storage.shares import export_encrypted_share, export_share, read_encrypted_share
 from client.tests.conftest import DEMO_PASSWORD
 
 
@@ -44,7 +44,7 @@ def test_generate_sign_verify_uses_working_directory(tmp_path, signing_input, de
 
     assert demo.main(arguments) == 0
 
-    assert demo_prompts == [f"Password for share-{index}.share: " for index in (1, 3, 5)]
+    assert demo_prompts == [f"Password for {path}: " for path in arguments[3:]]
 
     signature = tmp_path / "annual report.pdf.sig"
     assert signature.is_file()
@@ -118,8 +118,11 @@ def test_invalid_shares_do_not_produce_signature(
 
     assert demo.main(arguments) == 2
 
+    error = capsys.readouterr().err
     if failure in {"wrong-password", "modified-file"}:
-        assert "Incorrect password or damaged share file" in capsys.readouterr().err
+        assert f"Incorrect password or damaged share file: {arguments[3]}" in error
+    elif failure == "duplicate":
+        assert "is given more than once" in error
 
     assert not (tmp_path / "annual report.pdf.sig").exists()
     assert not (document.parent / "annual report.pdf.sig").exists()
@@ -166,3 +169,46 @@ def test_unreadable_document_returns_file_error_without_signature(tmp_path, sign
     assert demo.main(arguments) == 2
 
     assert not list(tmp_path.glob("*.sig"))
+
+
+@pytest.mark.parametrize("problem", ["missing", "plaintext", "duplicate", "not-json"])
+def test_share_files_are_checked_before_any_password_prompt(
+    tmp_path, signing_input, demo_prompts, capsys, share, problem
+):
+    _, _, arguments = signing_input
+    last = Path(arguments[-1])
+    if problem == "missing":
+        last.unlink()
+    elif problem == "plaintext":
+        last.unlink()
+        export_share(last, share)
+    elif problem == "duplicate":
+        arguments = [*arguments, arguments[3]]
+    else:
+        last.write_bytes(b"not a share")
+    capsys.readouterr()
+
+    assert demo.main(arguments) == 2
+
+    assert demo_prompts == []
+    error = capsys.readouterr().err
+    if problem == "plaintext":
+        assert "unencrypted share file" in error
+    assert not (tmp_path / "annual report.pdf.sig").exists()
+
+
+def test_interrupted_password_prompt_is_reported_without_traceback(
+    tmp_path, signing_input, monkeypatch, capsys
+):
+    _, _, arguments = signing_input
+
+    def interrupt(prompt=""):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(demo, "getpass", interrupt)
+    capsys.readouterr()
+
+    assert demo.main(arguments) == 130
+
+    assert capsys.readouterr().err == "\nCancelled.\n"
+    assert not (tmp_path / "annual report.pdf.sig").exists()

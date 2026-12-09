@@ -210,8 +210,8 @@ at most `MAX_ENCRYPTED_SHARE_BYTES = 8192` bytes long.
 returned by `common.crypto.share_encryption.read_share_header()`. At most 8193
 bytes are read, so a larger file is rejected without loading it completely.
 
-**Errors:** Raises `ValueError` for an oversized or malformed file, including a
-plaintext `sss-share` JSON file. Unsupported path types raise `TypeError`.
+**Errors:** Raises `ValueError` for an oversized or malformed file. A plaintext
+`sss-share` JSON file is reported as unencrypted. Unsupported path types raise `TypeError`.
 Filesystem errors such as `FileNotFoundError`, `IsADirectoryError` and
 `PermissionError` propagate.
 
@@ -377,8 +377,8 @@ python3 -m pytest client/tests -q
 | [test_signature_storage.py](../client/tests/test_signature_storage.py) | Exact DER byte round trips, malformed DER rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
 | [test_encrypted_share_storage.py](../client/tests/test_encrypted_share_storage.py) | Encrypted round trips for string and `Path` arguments, no plaintext share in the file, wrong passwords, detection of a modified label, POSIX owner-only permissions, existing-file and symlink protection, validation before creation, write/close cleanup, bounded reads of oversized files, and rejection of plaintext share files. |
 | [test_share_storage.py](../client/tests/test_share_storage.py) | Plaintext share round trips, POSIX owner-only permissions, existing-path protection, write/close cleanup, descriptor cleanup, preservation of the original error when cleanup fails, input validation, and bounded reads of oversized files. |
-| [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, owner-only parent directories, removal of created parent directories after failure, output collisions, repeated generation, cleanup of failed public-key/share exports, preservation of directories created by another process, shares encrypted with the entered passwords and labelled, rejection of short (also after NFC normalization) and mismatched passwords before any key or file is created, and end of input at a password prompt. |
-| [test_demo_signing.py](../client/tests/test_demo_signing.py) | Local generate/sign/verify flow, default and explicit signature destinations, invalid shares, wrong passwords, modified share files, modified verification inputs, and CLI exit codes. |
+| [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, owner-only parent directories, removal of created parent directories after failure, output collisions reported before any password prompt, repeated generation, cleanup of failed public-key/share exports, preservation of directories created by another process, shares encrypted with the entered passwords and labelled, rejection of short (also after NFC normalization) and mismatched passwords before any key or file is created, and end of input or Ctrl+C at a password prompt. |
+| [test_demo_signing.py](../client/tests/test_demo_signing.py) | Local generate/sign/verify flow, default and explicit signature destinations, invalid shares, wrong passwords and modified share files named in the error, missing, repeated, plaintext and malformed share files rejected before any password prompt, Ctrl+C at a password prompt, modified verification inputs, and CLI exit codes. |
 
 
 ## Integration limits

@@ -214,6 +214,7 @@ def test_inner_key_id_must_match_header():
         lambda p: p.update(key_id=1),
         lambda p: p.update(label="x" * (MAX_LABEL_LENGTH + 1)),
         lambda p: p.update(label="a\nb"),
+        lambda p: p.update(label="a\u202eb"),
         lambda p: p.update(label=None),
         lambda p: p["kdf"].update(time_cost=0),
         lambda p: p["kdf"].update(time_cost=11),
@@ -314,12 +315,24 @@ def test_password_must_be_a_string(password):
         ("x" * (MAX_LABEL_LENGTH + 1), ValueError),
         ("tab\there", ValueError),
         ("\ud800", ValueError),
+        ("abc\u202edcba", ValueError),
+        ("zero\u200bwidth", ValueError),
+        ("\ufeffbom", ValueError),
+        ("line\u2028separator", ValueError),
+        ("paragraph\u2029separator", ValueError),
         (None, TypeError),
     ],
 )
 def test_invalid_label_is_rejected(label, error):
     with pytest.raises(error):
         encrypt_share(SHARE, PASSWORD, label)
+
+
+def test_plaintext_share_file_is_reported_as_unencrypted(no_kdf):
+    with pytest.raises(ValueError, match="unencrypted share file"):
+        decrypt_share(serialize_share(SHARE), PASSWORD)
+    with pytest.raises(ValueError, match="unencrypted share file"):
+        read_share_header(serialize_share(SHARE))
 
 
 def test_longest_label_is_accepted():

@@ -28,6 +28,7 @@ from common.crypto.sss import Share
 
 
 FORMAT = "sss-share-encrypted"
+PLAINTEXT_FORMAT = "sss-share"
 VERSION = 1
 KDF_NAME = "argon2id"
 CIPHER_NAME = "AES-256-GCM"
@@ -54,6 +55,11 @@ _FIELDS = {"format", "version", "key_id", "label", "kdf", "cipher", "ciphertext"
 _KDF_FIELDS = {"name", "salt", "time_cost", "memory_cost", "parallelism"}
 _CIPHER_FIELDS = {"name", "nonce"}
 _KEY_ID_PATTERN = re.compile(r"[0-9a-f]{64}")
+# The label is shown before it is authenticated, so characters that are invisible
+# or change how the surrounding text is displayed are rejected: control (Cc),
+# format (Cf, e.g. bidirectional overrides and zero-width characters), line and
+# paragraph separators (Zl, Zp) and surrogates (Cs).
+_FORBIDDEN_LABEL_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
 
 
 class ShareDecryptionError(ValueError):
@@ -119,8 +125,10 @@ def _validate_label(label: object) -> str:
         raise TypeError("Label must be a string.")
     if len(label) > MAX_LABEL_LENGTH:
         raise ValueError(f"Label must not exceed {MAX_LABEL_LENGTH} characters.")
-    if any(unicodedata.category(character) in {"Cc", "Cs"} for character in label):
-        raise ValueError("Label must not contain control characters or surrogates.")
+    if any(unicodedata.category(character) in _FORBIDDEN_LABEL_CATEGORIES for character in label):
+        raise ValueError(
+            "Label must not contain control, format or separator characters, or surrogates."
+        )
     return label
 
 
@@ -195,9 +203,10 @@ def _header_payload(header: ShareHeader, salt: str, nonce: str) -> dict[str, obj
 
 
 def _parse_envelope(data: bytes) -> _Envelope:
-    payload = _require_fields(
-        load_strict_json(data, MAX_ENCRYPTED_SHARE_BYTES, _LABEL), _FIELDS, "JSON",
-    )
+    payload = load_strict_json(data, MAX_ENCRYPTED_SHARE_BYTES, _LABEL)
+    if isinstance(payload, dict) and payload.get("format") == PLAINTEXT_FORMAT:
+        raise ValueError("This is an unencrypted share file; only encrypted share files are accepted.")
+    payload = _require_fields(payload, _FIELDS, "JSON")
     if payload["format"] != FORMAT:
         raise ValueError("Unsupported encrypted share format.")
     if type(payload["version"]) is not int or payload["version"] != VERSION:

@@ -463,7 +463,7 @@ bytes, containing exactly these fields:
 | `format` | string | Exactly `"sss-share-encrypted"`. |
 | `version` | integer | Exactly `1`; `true` and `1.0` are rejected. |
 | `key_id` | string | Public-key fingerprint: exactly 64 lowercase hexadecimal characters. Must equal the `key_id` of the encrypted share. |
-| `label` | string | Description for the user, at most `MAX_LABEL_LENGTH = 64` characters. Control characters (`Cc`) and surrogates (`Cs`) are rejected. May be empty. |
+| `label` | string | Description for the user, at most `MAX_LABEL_LENGTH = 64` characters. Characters that are invisible or change how text is displayed are rejected: control (`Cc`), format (`Cf`, e.g. `U+202E` or zero-width characters), line and paragraph separators (`Zl`, `Zp`) and surrogates (`Cs`). May be empty. |
 | `kdf` | object | Exactly `name`, `salt`, `time_cost`, `memory_cost` and `parallelism`. |
 | `kdf.name` | string | Exactly `"argon2id"`. |
 | `kdf.salt` | string | 16 random bytes, canonical padded base64. |
@@ -609,7 +609,8 @@ a file that does not follow the version 1 format: invalid UTF-8 or JSON,
 duplicate, missing or extra fields, an unsupported format, version, KDF or
 cipher, out-of-range KDF parameters, an invalid key ID or label, non-canonical
 base64, wrong salt or nonce lengths, a ciphertext no longer than the tag, or
-more than 8192 bytes. A plaintext `sss-share` file is rejected too.
+more than 8192 bytes. A plaintext `sss-share` file is rejected with a message
+saying that it is unencrypted.
 
 **Security:** The header is not authenticated until the file has been decrypted
 successfully. Treat the label and key ID returned here as unverified input.
@@ -658,7 +659,7 @@ python3 -m pytest common/tests client/tests/test_signing_workflow.py -q
 | [test_sss.py](../common/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
 | [test_signatures.py](../common/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
 | [test_serialization.py](../common/tests/test_serialization.py) | Version 1 JSON schema, large integers, rejection of shares on other curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |
-| [test_share_encryption.py](../common/tests/test_share_encryption.py) | Round trips, the documented file format and default KDF parameters, a new salt and nonce on every call, NFC password normalization and length counting, reformatted files, wrong passwords, detection of a change to any authenticated field or the ciphertext, a mismatched inner key ID, rejection of malformed, non-canonical, duplicate-key and oversized files before key derivation, and label, key ID and KDF parameter bounds. |
+| [test_share_encryption.py](../common/tests/test_share_encryption.py) | Round trips, the documented file format and default KDF parameters, a new salt and nonce on every call, NFC password normalization and length counting, reformatted files, wrong passwords, detection of a change to any authenticated field or the ciphertext, a mismatched inner key ID, plaintext share files reported as unencrypted, rejection of malformed, non-canonical, duplicate-key and oversized files before key derivation, and label (including invisible and bidirectional formatting characters), key ID and KDF parameter bounds. |
 | [test_signing_workflow.py](../client/tests/test_signing_workflow.py) | Binary document reading, serialized-share reconstruction, public-key validation, signing, verification, and changed-document rejection at the minimum and maximum valid scalars. |
 
 

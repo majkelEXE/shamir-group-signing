@@ -17,12 +17,16 @@ from common.crypto.keys import (
     public_key_to_fingerprint,
     validate_private_key,
 )
-from common.crypto.share_encryption import validate_password
+from common.crypto.share_encryption import ShareDecryptionError, validate_password
 from common.crypto.signatures import sign, verify
-from common.crypto.sss import reconstruct_secret, split_secret
+from common.crypto.sss import Share, reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 from client.app.storage.keys import export_public_key, import_public_key
-from client.app.storage.shares import export_encrypted_share, read_encrypted_share
+from client.app.storage.shares import (
+    export_encrypted_share,
+    read_encrypted_share,
+    read_share_header,
+)
 from client.app.storage.signatures import export_signature, read_signature
 
 
@@ -63,12 +67,17 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
     if not 1 <= threshold <= share_count:
         raise ValueError("Threshold and share count must satisfy 1 <= threshold <= share_count.")
 
+    public_key_path = output_directory / "public.pem"
     share_paths = [output_directory / f"share-{i}.share" for i in range(1, share_count + 1)]
+    # Report a collision before asking for passwords; exclusive creation still
+    # guards against files that appear later.
+    for path in (public_key_path, *share_paths):
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(f"Output file {path} already exists.")
     passwords = [_ask_new_password(path) for path in share_paths]
 
     created_directories = _create_directories(output_directory)
 
-    public_key_path = output_directory / "public.pem"
     private_key = None
     shares = []
     exported_paths = []
@@ -114,6 +123,28 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
         print(f"Share: {path}")
 
 
+def _check_share_files(share_paths: list[Path]) -> None:
+    """Reject missing, repeated or unencrypted share files before asking for any password."""
+    seen = set()
+    for path in share_paths:
+        resolved = path.resolve()
+        if resolved in seen:
+            raise ValueError(f"Share file {path} is given more than once.")
+        seen.add(resolved)
+        try:
+            read_share_header(path)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+
+
+def _read_share(path: Path) -> Share:
+    """Ask for the password of one share file and decrypt it, naming the file on failure."""
+    try:
+        return read_encrypted_share(path, getpass(f"Password for {path}: "))
+    except ShareDecryptionError:
+        raise ShareDecryptionError(f"Incorrect password or damaged share file: {path}") from None
+
+
 def _sign_document(document_path: Path, public_key_path: Path, share_paths: list[Path], output_path: Path) -> None:
     """Sign a document using a reconstructed key from shares."""
     if output_path.exists() or output_path.is_symlink():
@@ -124,9 +155,10 @@ def _sign_document(document_path: Path, public_key_path: Path, share_paths: list
     expected_key_id = public_key_to_fingerprint(public_key)
     shares = []
 
+    _check_share_files(share_paths)
     try:
         for path in share_paths:
-            shares.append(read_encrypted_share(path, getpass(f"Password for {path.name}: ")))
+            shares.append(_read_share(path))
         if any(share.key_id != expected_key_id for share in shares):
             raise ValueError("Shares do not match the supplied public key.")
         restored_key = int_to_private_key(reconstruct_secret(shares))
@@ -207,6 +239,10 @@ def main(argv: list[str] | None = None) -> int:
     except EOFError:
         print("Error: No password was entered.", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        # getpass leaves the cursor after the prompt.
+        print("\nCancelled.", file=sys.stderr)
+        return 130
     except (OSError, ValueError, TypeError, UnsupportedAlgorithm) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

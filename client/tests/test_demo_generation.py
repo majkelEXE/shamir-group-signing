@@ -33,13 +33,16 @@ def test_generation_accepts_new_and_existing_directories(tmp_path, directory_sta
 
 
 @pytest.mark.parametrize("existing_name", ["public.pem", "share-3.share"])
-def test_generation_preserves_colliding_and_unrelated_files(tmp_path, existing_name):
+def test_generation_preserves_colliding_and_unrelated_files(tmp_path, demo_prompts, existing_name):
     directory = tmp_path / "keyset"
     directory.mkdir()
     (directory / existing_name).write_bytes(b"Existing output")
     (directory / "notes.txt").write_bytes(b"Existing unrelated file")
 
     assert demo.main(["generate", str(directory)]) == 2
+
+    # The collision is reported before any password is requested.
+    assert demo_prompts == []
 
     assert {path.name for path in directory.iterdir()} == {existing_name, "notes.txt"}
     assert (directory / existing_name).read_bytes() == b"Existing output"
@@ -219,4 +222,16 @@ def test_end_of_input_at_password_prompt_is_reported(tmp_path, monkeypatch, caps
     assert demo.main(["generate", str(tmp_path / "keyset")]) == 2
 
     assert "No password was entered" in capsys.readouterr().err
+    assert not (tmp_path / "keyset").exists()
+
+
+def test_interrupted_password_prompt_creates_no_files(tmp_path, monkeypatch, capsys):
+    def interrupt(prompt=""):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(demo, "getpass", interrupt)
+
+    assert demo.main(["generate", str(tmp_path / "keyset")]) == 130
+
+    assert capsys.readouterr().err == "\nCancelled.\n"
     assert not (tmp_path / "keyset").exists()
