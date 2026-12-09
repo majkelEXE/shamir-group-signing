@@ -131,6 +131,18 @@ def _normalize_password(password: object) -> str:
     return unicodedata.normalize("NFC", password)
 
 
+def validate_password(password: object) -> str:
+    """Return the NFC form of a new share password, or raise if it is too short.
+
+    The length is counted after normalization, as encrypt_share counts it, so a
+    caller can check a password before doing any work that depends on it.
+    """
+    normalized_password = _normalize_password(password)
+    if len(normalized_password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must have at least {MIN_PASSWORD_LENGTH} characters.")
+    return normalized_password
+
+
 def _derive_key(password: bytes, salt: bytes, params: KdfParams) -> bytes:
     return Argon2id(
         salt=salt,
@@ -239,9 +251,7 @@ def encrypt_share(share: Share, password: str, label: str = "") -> bytes:
     plaintext = serialize_share(share)
     _validate_key_id(share.key_id)
     _validate_label(label)
-    normalized_password = _normalize_password(password)
-    if len(normalized_password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"Password must have at least {MIN_PASSWORD_LENGTH} characters.")
+    normalized_password = validate_password(password)
 
     salt = token_bytes(SALT_BYTES)
     nonce = token_bytes(NONCE_BYTES)

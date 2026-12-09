@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import unicodedata
 from contextlib import suppress
 from getpass import getpass
 from pathlib import Path
@@ -16,7 +17,7 @@ from common.crypto.keys import (
     public_key_to_fingerprint,
     validate_private_key,
 )
-from common.crypto.share_encryption import MIN_PASSWORD_LENGTH
+from common.crypto.share_encryption import validate_password
 from common.crypto.signatures import sign, verify
 from common.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
@@ -50,10 +51,9 @@ def _create_directories(directory: Path) -> list[Path]:
 
 def _ask_new_password(share_path: Path) -> str:
     """Ask twice for a new share password and check it before any key exists."""
-    password = getpass(f"New password for {share_path.name}: ")
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"Password must have at least {MIN_PASSWORD_LENGTH} characters.")
-    if getpass(f"Repeat the password for {share_path.name}: ") != password:
+    password = validate_password(getpass(f"New password for {share_path.name}: "))
+    repeated = unicodedata.normalize("NFC", getpass(f"Repeat the password for {share_path.name}: "))
+    if repeated != password:
         raise ValueError(f"Passwords for {share_path.name} do not match.")
     return password
 

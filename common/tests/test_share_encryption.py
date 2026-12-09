@@ -22,6 +22,7 @@ from common.crypto.share_encryption import (
     decrypt_share,
     encrypt_share,
     read_share_header,
+    validate_password,
 )
 from common.crypto.sss import Share
 
@@ -293,6 +294,12 @@ def test_short_password_is_rejected_after_normalization():
     with pytest.raises(ValueError, match="at least 8"):
         encrypt_share(SHARE, password)
     encrypt_share(SHARE, "ąęółśżźń")
+
+
+def test_validate_password_counts_characters_after_normalization():
+    with pytest.raises(ValueError, match="at least 8"):
+        validate_password(unicodedata.normalize("NFD", "ąęółśżź"))
+    assert validate_password(unicodedata.normalize("NFD", "ąęółśżźń")) == "ąęółśżźń"
 
 
 @pytest.mark.parametrize("password", [b"password123", None, 12345678])

@@ -1,6 +1,7 @@
 """CLI generation encrypts shares, preserves existing files and cleans up failed exports."""
 
 import json
+import unicodedata
 from hashlib import sha256
 from pathlib import Path
 
@@ -187,8 +188,13 @@ def test_generated_shares_are_encrypted_with_entered_passwords(tmp_path, demo_pr
 
 @pytest.mark.parametrize(
     "answers",
-    [["short", "short"], [DEMO_PASSWORD, DEMO_PASSWORD + "!"]],
-    ids=["too-short", "mismatch"],
+    [
+        ["short", "short"],
+        # Fourteen code points, but seven characters once normalized to NFC.
+        [unicodedata.normalize("NFD", "ąęółśżź")] * 2,
+        [DEMO_PASSWORD, DEMO_PASSWORD + "!"],
+    ],
+    ids=["too-short", "too-short-after-nfc", "mismatch"],
 )
 def test_rejected_password_creates_no_files(tmp_path, monkeypatch, capsys, answers):
     directory = tmp_path / "keyset"
