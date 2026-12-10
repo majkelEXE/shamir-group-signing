@@ -22,6 +22,22 @@ QLabel[role="title"] {
     font-weight: 800;
 }
 
+QLabel[role="headline"] {
+    font-size: 26px;
+    font-weight: 800;
+}
+
+QLabel[role="title3"] {
+    font-size: 19px;
+    font-weight: 600;
+}
+
+QLabel[role="mono"] {
+    color: ${text_muted};
+    font-family: "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", "Menlo", monospace;
+    font-size: 13px;
+}
+
 QLabel[role="heading"] {
     font-size: 17px;
     font-weight: 600;
@@ -34,7 +50,7 @@ QLabel[role="section"] {
     padding: 14px 12px 4px 12px;
 }
 
-#memberPanel QLabel[role="section"] {
+#memberPanel QLabel[role="section"], #requestPanel QLabel[role="section"] {
     padding: 4px 0 0 0;
 }
 
@@ -56,16 +72,24 @@ QLabel[role="lead"] {
     font-size: 17px;
 }
 
-StatusLabel {
+StatusLabel, StatusTag {
     font-weight: 500;
 }
 
-StatusLabel[status="success"] {
+StatusLabel[status="success"], StatusTag[status="success"] {
     color: ${success};
 }
 
-StatusLabel[status="error"] {
+StatusLabel[status="error"], StatusTag[status="error"] {
     color: ${error};
+}
+
+StatusLabel[status="warning"], StatusTag[status="warning"] {
+    color: ${warning};
+}
+
+StatusLabel[status="neutral"], StatusTag[status="neutral"] {
+    color: ${text_muted};
 }
 
 /* Buttons */
@@ -113,7 +137,7 @@ QPushButton:disabled, QPushButton[variant]:disabled {
 
 /* Window frame */
 
-#rail, #sidebar, #memberPanel, #pageHeader, #userPanel {
+#rail, #sidebar, #memberPanel, #requestPanel, #pageHeader, #userPanel {
     border: none;
 }
 
@@ -121,7 +145,7 @@ QPushButton:disabled, QPushButton[variant]:disabled {
     background: ${rail};
 }
 
-#sidebar, #memberPanel {
+#sidebar, #memberPanel, #requestPanel {
     background: ${panel};
 }
 
@@ -236,9 +260,13 @@ QPushButton[variant="icon"]:hover {
     background: ${card};
 }
 
+#requestPanel QPushButton:disabled {
+    background: ${background};
+}
+
 /* Fields */
 
-QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {
+QLineEdit, QPlainTextEdit {
     background: ${field};
     border: 2px solid transparent;
     border-radius: 10px;
@@ -246,139 +274,115 @@ QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {
     placeholder-text-color: ${text_muted};
 }
 
-QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {
+QLineEdit:focus, QPlainTextEdit:focus {
     border-color: ${text_muted};
 }
 
-QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
+QLineEdit:disabled, QPlainTextEdit:disabled {
     color: ${text_muted};
-}
-
-QSpinBox {
-    padding: 0;
-    min-height: 40px;
-}
-
-QSpinBox QLineEdit {
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-}
-
-QSpinBox::up-button, QSpinBox::down-button {
-    subcontrol-origin: border;
-    width: 34px;
-    border: none;
-}
-
-QSpinBox::up-button {
-    subcontrol-position: top right;
-}
-
-QSpinBox::down-button {
-    subcontrol-position: bottom right;
-}
-
-QSpinBox::up-arrow {
-    image: url("${icons}/chevron-up.svg");
-    width: 14px;
-    height: 14px;
-}
-
-QSpinBox::down-arrow, QComboBox::down-arrow {
-    image: url("${icons}/chevron-down.svg");
-    width: 14px;
-    height: 14px;
-}
-
-QComboBox::drop-down {
-    border: none;
-    width: 34px;
-}
-
-QComboBox QAbstractItemView {
-    background: ${field};
-    border: none;
-    padding: 6px;
-    outline: none;
-}
-
-/* Lists and tables */
-
-QListWidget, QTableWidget {
-    background: ${panel};
-    border: none;
-    border-radius: 12px;
-    padding: 6px;
-    outline: none;
-}
-
-QListWidget::item {
-    padding: 9px 12px;
-    border-radius: 8px;
-    color: ${text_muted};
-}
-
-QListWidget::item:hover {
-    background: ${background};
-    color: ${text};
-}
-
-QListWidget::item:selected {
-    background: ${card};
-    color: ${text};
-}
-
-QListWidget::indicator {
-    width: 18px;
-    height: 18px;
-    border: 2px solid ${text_muted};
-    border-radius: 6px;
-}
-
-QListWidget::indicator:checked {
-    background: ${success};
-    border-color: ${success};
-    image: url("${icons}/check.svg");
-}
-
-QTableWidget::item {
-    padding: 0 12px;
-    border: none;
-}
-
-QTableWidget::item:selected {
-    background: ${button};
-    color: ${text_strong};
-}
-
-QHeaderView, QHeaderView::section, QTableCornerButton::section {
-    background: ${panel};
-    border: none;
-}
-
-QHeaderView::section {
-    color: ${text_muted};
-    font-weight: 600;
-    padding: 8px 15px;
 }
 
 /* Containers */
 
-QGroupBox {
+Card {
     background: ${card};
-    border: none;
-    border-radius: 14px;
-    margin-top: 30px;
-    padding: 14px;
-    font-weight: 600;
+    border-radius: 16px;
 }
 
-QGroupBox::title {
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    padding: 4px 2px;
+QPushButton[variant="card"], QPushButton[variant="drop"], QPushButton[variant="invitee"] {
+    border-radius: 14px;
+    padding: 0;
+}
+
+QPushButton[variant="card"] {
+    background: ${card};
+}
+
+QPushButton[variant="card"]:hover {
+    background: ${card_hover};
+}
+
+QPushButton[variant="drop"] {
+    background: ${panel};
+    border: 2px dashed ${button};
+}
+
+QPushButton[variant="drop"][filled="true"] {
+    background: ${card};
+    border: 2px solid ${button};
+}
+
+QPushButton[variant="drop"]:hover, QPushButton[variant="drop"][dragging="true"],
+QPushButton[variant="drop"]:focus {
+    border-color: ${text};
+}
+
+QPushButton[variant="invitee"] {
+    background: ${field};
+}
+
+QPushButton[variant="invitee"]:hover {
+    background: ${panel};
+}
+
+#inviteeCheck {
+    border: 2px solid ${text_muted};
+    border-radius: 8px;
+}
+
+QPushButton[variant="step"] {
+    padding: 0;
+    font-size: 20px;
+}
+
+QPushButton[variant="chip"] {
+    background: ${card};
+    color: ${text_muted};
+    padding: 7px 15px;
+}
+
+QPushButton[variant="chip"]:hover {
+    color: ${text};
+}
+
+QPushButton[variant="chip"]:checked {
+    background: ${text};
+    color: ${panel};
+}
+
+QLineEdit {
+    min-height: 22px;
+}
+
+#documentPreview {
+    background: ${text};
+    color: ${panel};
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    font-size: 16px;
+    selection-background-color: ${button};
+}
+
+#verificationResult {
+    background: ${error};
+    border-radius: 16px;
+}
+
+#verificationResult[status="success"] {
+    background: ${success};
+}
+
+#verificationResult QLabel {
+    color: ${rail};
+}
+
+#toast {
+    background: ${text};
+    color: ${panel};
+    border-radius: 12px;
+    padding: 13px 22px;
+    font-weight: 600;
 }
 
 QStatusBar {

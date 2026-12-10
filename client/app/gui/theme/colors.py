@@ -11,6 +11,7 @@ class Color(StrEnum):
     PANEL = "#2A2438"
     BACKGROUND = "#352F44"
     CARD = "#403950"
+    CARD_HOVER = "#4A425C"
     BUTTON = "#5C5470"
     BUTTON_HOVER = "#6C6383"
     TEXT = "#DBD8E3"

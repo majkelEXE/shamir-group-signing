@@ -1,11 +1,13 @@
-"""Sample data shown in the tabs until they load it from the server."""
+"""Sample data shown in the views until they load it from the server."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
+from client.app.core.session import Session
 from client.app.models import (
+    Decision,
     GroupDetail,
     GroupMember,
     GroupStatus,
@@ -14,9 +16,9 @@ from client.app.models import (
     ShareStatus,
     SignRequestDetail,
     SignRequestStatus,
+    SignResponse,
     User,
 )
-from client.app.core.session import Session
 
 _OTHER_USERNAMES = ("maciej", "piotr", "mateusz", "michal")
 
@@ -114,16 +116,22 @@ def build_demo_data(session: Session) -> DemoData:
     def make_request(
         request_id: int,
         group: GroupDetail,
-        initiator: User,
         doc_name: str,
         text: str,
         status: SignRequestStatus,
-        approvals: int,
-        rejections: int = 0,
+        approved_by: tuple[User, ...],
+        rejected_by: tuple[tuple[User, str | None], ...] = (),
         tampered: bool = False,
     ) -> SignRequestDetail:
+        """Build a request sent by the first user who approved it."""
+        initiator = approved_by[0]
         content = text.encode()
         digest = sha256(content + b"!" if tampered else content).hexdigest()
+        created_at = datetime(2026, 11, 4, 8 + request_id, 15)
+        decisions = [
+            *((user, Decision.APPROVED, None) for user in approved_by),
+            *((user, Decision.REJECTED, reason) for user, reason in rejected_by),
+        ]
         return SignRequestDetail(
             id=request_id,
             group_id=group.id,
@@ -134,27 +142,36 @@ def build_demo_data(session: Session) -> DemoData:
             doc_sha256=digest,
             status=status,
             threshold=group.threshold,
-            approvals=approvals,
-            rejections=rejections,
-            created_at=datetime(2026, 11, 4, 8 + request_id, 15),
+            approvals=len(approved_by),
+            rejections=len(rejected_by),
+            created_at=created_at,
             doc_content=content,
-            responses=(),
+            responses=tuple(
+                SignResponse(
+                    user.id, user.username, decision, reason,
+                    created_at + timedelta(minutes=17 * index),
+                )
+                for index, (user, decision, reason) in enumerate(decisions)
+            ),
         )
 
     pending, completed = SignRequestStatus.PENDING, SignRequestStatus.COMPLETED
     incoming = (
-        make_request(1, board, a, "umowa_najmu.txt",
-                "Umowa najmu lokalu nr 12.\nCzynsz: 2500 zł miesięcznie.\n", pending, 1),
-        make_request(2, project, b, "faktura_2026_11.txt",
-                "Faktura 11/2026\nKwota: 1230,00 zł\n", pending, 1, tampered=True),
-        make_request(5, project, c, "oferta.txt", "Oferta współpracy na rok 2027.\n", completed, 3),
-        make_request(6, board, a, "aneks.txt", "Aneks nr 1 do umowy.\n", SignRequestStatus.CANCELLED, 1),
-        make_request(7, project, b, "zamowienie.txt", "Zamówienie sprzętu.\n",
-                SignRequestStatus.FAILED, 1, rejections=2),
+        make_request(1, board, "umowa_najmu.txt",
+                     "Umowa najmu lokalu nr 12.\nCzynsz: 2500 zł miesięcznie.\n", pending, (a,)),
+        make_request(2, project, "faktura_2026_11.txt",
+                     "Faktura 11/2026\nKwota: 1230,00 zł\n", pending, (b,), tampered=True),
+        make_request(5, project, "oferta.txt", "Oferta współpracy na rok 2027.\n",
+                     completed, (c, me, b)),
+        make_request(6, board, "aneks.txt", "Aneks nr 1 do umowy.\n",
+                     SignRequestStatus.CANCELLED, (a,)),
+        make_request(7, project, "zamowienie.txt", "Zamówienie sprzętu.\n",
+                     SignRequestStatus.FAILED, (b,), ((a, "Zła specyfikacja"), (c, None))),
     )
     mine = (
-        make_request(3, project, me, "regulamin.txt", "Regulamin pracowni.\n", pending, 2),
-        make_request(4, board, me, "protokol.txt", "Protokół z zebrania zarządu.\n", completed, 2),
+        make_request(3, project, "regulamin.txt", "Regulamin pracowni.\n", pending, (me, a)),
+        make_request(4, board, "protokol.txt", "Protokół z zebrania zarządu.\n",
+                     completed, (me, b)),
     )
 
     return DemoData(users, (board, project, accounting, it, audit, hr), shares, incoming, mine)

@@ -4,10 +4,17 @@ import re
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtSvgWidgets import QSvgWidget
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from client.app.gui.theme import icon_path
-from client.app.gui.widgets import Button, ButtonVariant, ShareCurve, Status, StatusLabel
+from client.app.gui.widgets import (
+    Button,
+    ButtonVariant,
+    ShareCurve,
+    Status,
+    StatusLabel,
+    make_label,
+)
 
 _ADDRESS_PATTERN = re.compile(r"^[A-Za-z0-9.\-]+:(\d{1,5})$")
 
@@ -16,13 +23,6 @@ def is_valid_server_address(address: str) -> bool:
     """Accept host:port with a port between 1 and 65535."""
     match = _ADDRESS_PATTERN.match(address)
     return match is not None and 1 <= int(match.group(1)) <= 65535
-
-
-def _label(text: str, role: str) -> QLabel:
-    label = QLabel(text)
-    label.setProperty("role", role)
-    label.setWordWrap(True)
-    return label
 
 
 class LoginWindow(QWidget):
@@ -70,8 +70,8 @@ class LoginWindow(QWidget):
         layout.setContentsMargins(48, 40, 48, 44)
         layout.setSpacing(10)
         layout.addWidget(ShareCurve(), stretch=1)
-        layout.addWidget(_label("Jeden klucz,\nwielu właścicieli", "title"))
-        layout.addWidget(_label(
+        layout.addWidget(make_label("Jeden klucz,\nwielu właścicieli", "title"))
+        layout.addWidget(make_label(
             "Trzy punkty wystarczą, żeby odtworzyć krzywą, a z nią klucz. "
             "Dwa nie zdradzają niczego.",
             "lead",
@@ -84,14 +84,14 @@ class LoginWindow(QWidget):
         layout.setContentsMargins(64, 40, 64, 40)
         layout.setSpacing(8)
         layout.addStretch()
-        layout.addWidget(_label("Zaloguj się", "title"))
+        layout.addWidget(make_label("Zaloguj się", "title"))
         for text, field in (
             ("Adres serwera", self._address),
             ("Login", self._username),
             ("Hasło", self._password),
         ):
             layout.addSpacing(12)
-            label = _label(text, "field")
+            label = make_label(text, "field")
             label.setBuddy(field)
             layout.addWidget(label)
             field.setMinimumHeight(48)
@@ -107,7 +107,7 @@ class LoginWindow(QWidget):
         note.setSpacing(12)
         note.addWidget(lock, alignment=Qt.AlignmentFlag.AlignTop)
         note.addWidget(
-            _label("Aplikacja połączy się tylko z serwerem, którego certyfikat zna.", "muted"),
+            make_label("Aplikacja połączy się tylko z serwerem, którego certyfikat zna.", "muted"),
             stretch=1,
         )
         layout.addSpacing(12)

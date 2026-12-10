@@ -10,7 +10,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from client.app.gui.widgets import INVITATION_STATUS_LABELS, SHARE_STATUS_LABELS, Avatar
+from client.app.gui.widgets import (
+    INVITATION_STATUS_LABELS,
+    SHARE_STATUS_LABELS,
+    Avatar,
+    ElidedLabel,
+)
 from client.app.models import GroupDetail, GroupMember, GroupStatus
 
 
@@ -29,7 +34,6 @@ class MemberPanel(QFrame):
         super().__init__()
         self._user_id = user_id
         self.setObjectName("memberPanel")
-        self.setFixedWidth(272)
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -56,11 +60,8 @@ class MemberPanel(QFrame):
 
     def _build_member(self, group: GroupDetail, member: GroupMember, online: bool) -> QHBoxLayout:
         is_me = member.user_id == self._user_id
-        name = QLabel(f"{member.username} (Ty)" if is_me else member.username)
-        name.setTextFormat(Qt.TextFormat.PlainText)
-        name.setProperty("role", "field")
-        state = QLabel(member_state(group, member))
-        state.setProperty("role", "caption")
+        name = ElidedLabel(f"{member.username} (Ty)" if is_me else member.username, "field")
+        state = ElidedLabel(member_state(group, member), "caption")
 
         text = QVBoxLayout()
         text.setSpacing(0)

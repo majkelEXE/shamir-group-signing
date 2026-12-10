@@ -20,10 +20,9 @@ def icon_path(name: str) -> str:
 
 
 def build_style_sheet() -> str:
-    """Return theme.qss with the colors and the icon directory filled in."""
+    """Return theme.qss with the colors filled in."""
     template = Template((_THEME_DIR / "theme.qss").read_text(encoding="utf-8"))
-    values = {color.name.lower(): color.value for color in Color}
-    return template.substitute(values, icons=(_THEME_DIR / "icons").as_posix())
+    return template.substitute({color.name.lower(): color.value for color in Color})
 
 
 def _build_palette() -> QPalette:

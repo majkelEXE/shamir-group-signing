@@ -16,13 +16,20 @@ DEMO_PASSWORD = "demo-password"
 def qt_app():
     """Themed application that draws in memory, so the tests need no display."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication
 
     from client.app.gui.theme import apply_theme
 
     app = QApplication.instance() or QApplication([])
     apply_theme(app)
-    return app
+    yield app
+
+    # Widgets that outlive the application crash the interpreter when it exits.
+    for widget in app.topLevelWidgets():
+        widget.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.shutdown()
 
 
 @pytest.fixture

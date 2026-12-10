@@ -1,6 +1,5 @@
 """Style sheet, font and login window of the desktop application."""
 
-import re
 from pathlib import Path
 
 import pytest
@@ -9,6 +8,7 @@ from PySide6.QtSvg import QSvgRenderer
 
 from client.app.gui.theme import FONT_FAMILY, build_style_sheet, icon_path
 from client.app.gui.theme.colors import AVATAR_COLORS, Color, avatar_color
+from client.app.gui.theme.svg_icons import load_icon
 from client.app.gui.windows.login_window import LoginWindow
 
 
@@ -23,13 +23,13 @@ def test_style_sheet_has_no_unresolved_names():
     assert "$" not in build_style_sheet()
 
 
-def test_icons_used_in_the_style_sheet_are_valid(qt_app):
-    paths = re.findall(r'url\("(.+?)"\)', build_style_sheet())
+def test_bundled_icons_are_valid_and_can_be_recolored(qt_app):
+    icons = sorted(Path(icon_path("key")).parent.glob("*.svg"))
 
-    assert paths
-    for path in [*paths, icon_path("lock"), icon_path("key")]:
-        assert Path(path).is_file()
-        assert QSvgRenderer(path).isValid()
+    assert icons
+    for path in icons:
+        assert QSvgRenderer(str(path)).isValid()
+        assert not load_icon(path.stem, Color.SUCCESS).isNull()
 
 
 def test_colors_are_valid():

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from client.app.gui.shell.user_panel import UserPanel
 from client.app.gui.theme.colors import Color
 from client.app.gui.theme.svg_icons import load_icon
+from client.app.gui.widgets import ElidedLabel, clear_layout
 
 HEADER_HEIGHT = 60
 _ICON_SIZE = 20
@@ -92,9 +93,8 @@ class Sidebar(QFrame):
         self._sections: tuple[NavSection, ...] = ()
         self._buttons: dict[Hashable, _NavButton] = {}
 
-        self._title = QLabel()
+        self._title = ElidedLabel()
         self._title.setObjectName("sidebarTitle")
-        self._title.setTextFormat(Qt.TextFormat.PlainText)
         self._title.setFixedHeight(HEADER_HEIGHT)
 
         content = QWidget()
@@ -121,17 +121,14 @@ class Sidebar(QFrame):
         self, title: str, sections: tuple[NavSection, ...], selected: Hashable
     ) -> None:
         """Show the entries, rebuilding them only when they differ from the current ones."""
-        self._title.setText(title)
+        self._title.set_full_text(title)
         if sections != self._sections:
             self._rebuild(sections)
         for key, button in self._buttons.items():
             button.setChecked(key == selected)
 
     def _rebuild(self, sections: tuple[NavSection, ...]) -> None:
-        while (child := self._items_layout.takeAt(0)) is not None:
-            # deleteLater removes the widget only after control returns to the event loop.
-            child.widget().hide()
-            child.widget().deleteLater()
+        clear_layout(self._items_layout)
         self._sections = sections
         self._buttons = {}
         for section in sections:

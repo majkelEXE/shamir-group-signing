@@ -1,9 +1,10 @@
-"""Main window with the group rail, the sidebar, the current view and group members."""
+"""Main window with the group rail, the sidebar, the current view and its side panel."""
 
 from enum import StrEnum
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -14,23 +15,36 @@ from PySide6.QtWidgets import (
 )
 
 from client.app.core.session import Session
+from client.app.gui.available_actions import can_answer_invitation, can_decide, needs_action
 from client.app.gui.demo_data import DemoData
+from client.app.gui.dialogs.approve_request import ApproveRequestDialog
 from client.app.gui.dialogs.new_group import NewGroupDialog
-from client.app.gui.group_actions import can_answer_invitation, needs_action
+from client.app.gui.dialogs.reject_request import RejectRequestDialog
+from client.app.gui.dialogs.save_share import SaveShareDialog
 from client.app.gui.shell.group_rail import BadgeKind, GroupRail, RailGroup
 from client.app.gui.shell.member_panel import MemberPanel
+from client.app.gui.shell.request_panel import RequestPanel
 from client.app.gui.shell.sidebar import HEADER_HEIGHT, NavItem, NavSection, Sidebar
-from client.app.gui.tabs.group_overview import GroupOverviewTab
-from client.app.gui.tabs.history import HistoryTab
-from client.app.gui.tabs.incoming_requests import IncomingRequestsTab
-from client.app.gui.tabs.invitations import InvitationsTab
-from client.app.gui.tabs.my_shares import MySharesTab
-from client.app.gui.tabs.new_signature import NewSignatureTab
-from client.app.gui.tabs.request_details import RequestDetailsTab
-from client.app.gui.tabs.verify import VerifyTab
 from client.app.gui.theme.colors import Color
-from client.app.gui.widgets import format_datetime
-from client.app.models import GroupDetail, GroupStatus, SignRequestDetail, SignRequestStatus
+from client.app.gui.views.group_overview import GroupOverviewView
+from client.app.gui.views.history import HistoryView
+from client.app.gui.views.incoming_requests import IncomingRequestsView
+from client.app.gui.views.invitations import InvitationsView
+from client.app.gui.views.my_shares import MySharesView
+from client.app.gui.views.new_signature import NewSignatureView
+from client.app.gui.views.request_details import RequestDetailsView
+from client.app.gui.views.verify import VerifyView
+from client.app.gui.widgets import ElidedLabel, format_datetime, show_not_implemented
+from client.app.gui.widgets.labels import GROUP_STATUS_LABELS
+from client.app.models import (
+    GroupDetail,
+    GroupStatus,
+    LocalShare,
+    SignRequestDetail,
+    SignRequestStatus,
+)
+
+_SIDE_PANEL_WIDTH = 280
 
 
 class HomePage(StrEnum):
@@ -72,11 +86,12 @@ class MainWindow(QMainWindow):
     def __init__(self, session: Session) -> None:
         super().__init__()
         self.setWindowTitle("Grupowe podpisywanie dokumentów")
-        self.setMinimumSize(1100, 700)
+        self.setMinimumSize(1160, 700)
         self.resize(1280, 820)
         self._session = session
         self._data = DemoData((), (), (), (), ())
         self._group: GroupDetail | None = None
+        self._request: SignRequestDetail | None = None
 
         self._rail = GroupRail()
         self._rail.home_requested.connect(lambda: self.open_home())
@@ -85,19 +100,34 @@ class MainWindow(QMainWindow):
         self._sidebar = Sidebar(session.username)
         self._sidebar.item_requested.connect(self._open_item)
         self._sidebar.logout_requested.connect(self.logout_requested.emit)
-        self._members = MemberPanel(session.user_id)
 
-        self._incoming_requests = IncomingRequestsTab()
+        self._members = MemberPanel(session.user_id)
+        self._request_panel = RequestPanel(session.user_id)
+        self._request_panel.approve_requested.connect(self._open_approve_dialog)
+        self._request_panel.reject_requested.connect(self._open_reject_dialog)
+        self._request_panel.cancel_requested.connect(lambda: show_not_implemented(self))
+        self._request_panel.save_signature_requested.connect(lambda: show_not_implemented(self))
+        self._side_panel = QStackedWidget()
+        self._side_panel.setFixedWidth(_SIDE_PANEL_WIDTH)
+        self._side_panel.addWidget(self._members)
+        self._side_panel.addWidget(self._request_panel)
+
+        self._incoming_requests = IncomingRequestsView()
         self._incoming_requests.request_opened.connect(self.open_request)
-        self._invitations = InvitationsTab()
-        self._invitations.group_opened.connect(lambda group_id: self.open_group(group_id))
-        self._history = HistoryTab()
+        self._invitations = InvitationsView()
+        self._history = HistoryView()
         self._history.request_opened.connect(self.open_request)
-        self._my_shares = MySharesTab()
-        self._verify = VerifyTab()
-        self._group_overview = GroupOverviewTab(session)
-        self._new_signature = NewSignatureTab()
-        self._request_details = RequestDetailsTab(session)
+        self._my_shares = MySharesView()
+        self._my_shares.group_opened.connect(lambda group_id: self.open_group(group_id))
+        self._verify = VerifyView()
+        self._group_overview = GroupOverviewView(session)
+        self._group_overview.request_opened.connect(self.open_request)
+        self._group_overview.save_share_requested.connect(self._open_save_share_dialog)
+        self._group_overview.new_signature_requested.connect(
+            lambda: self.open_group(self._group.id, GroupPage.NEW_SIGNATURE)
+        )
+        self._new_signature = NewSignatureView()
+        self._request_details = RequestDetailsView()
         self._page_widgets = {
             HomePage.REQUESTS: self._incoming_requests,
             HomePage.INVITATIONS: self._invitations,
@@ -109,13 +139,9 @@ class MainWindow(QMainWindow):
         }
         self._pages = QStackedWidget()
         for widget in (*self._page_widgets.values(), self._request_details):
-            widget.layout().setContentsMargins(28, 24, 28, 28)
-            widget.layout().setSpacing(16)
             self._pages.addWidget(widget)
 
-        self._title = QLabel()
-        self._title.setTextFormat(Qt.TextFormat.PlainText)
-        self._title.setProperty("role", "heading")
+        self._title = ElidedLabel(role="heading")
         self._subtitle = QLabel()
         self._subtitle.setTextFormat(Qt.TextFormat.PlainText)
         self._subtitle.setProperty("role", "muted")
@@ -123,7 +149,7 @@ class MainWindow(QMainWindow):
         header.setObjectName("pageHeader")
         header.setFixedHeight(HEADER_HEIGHT)
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(28, 0, 28, 0)
+        header_layout.setContentsMargins(36, 0, 36, 0)
         header_layout.setSpacing(14)
         header_layout.addWidget(self._title)
         header_layout.addWidget(self._subtitle)
@@ -140,7 +166,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._rail)
         layout.addWidget(self._sidebar)
         layout.addLayout(center, stretch=1)
-        layout.addWidget(self._members)
+        layout.addWidget(self._side_panel)
         self.setCentralWidget(central)
         self.open_home()
 
@@ -164,24 +190,33 @@ class MainWindow(QMainWindow):
 
     def open_home(self, page: HomePage = HomePage.REQUESTS) -> None:
         self._group = None
+        self._request = None
         self._rail.select_home()
         self._sidebar.show_sections("Skrzynka", self._home_sections(), page)
-        self._members.hide()
+        self._side_panel.hide()
         self._show_page(self._page_widgets[page], _PAGE_TITLES[page])
 
     def open_group(self, group_id: int, page: GroupPage = GroupPage.OVERVIEW) -> None:
         group = self._select_group(group_id, page)
+        self._request = None
+        subtitle = ""
         if page is GroupPage.OVERVIEW:
-            self._group_overview.set_group(group)
+            subtitle = GROUP_STATUS_LABELS[group.status]
+            self._group_overview.set_group(
+                group, self._online_user_ids(), self._group_requests(group)
+            )
         else:
-            share = next((s for s in self._data.shares if s.key_id == group.key_id), None)
-            self._new_signature.set_group(group, share)
-        self._show_page(self._page_widgets[page], _PAGE_TITLES[page])
+            self._new_signature.set_group(group, self._share_of(group))
+        self._side_panel.setCurrentWidget(self._members)
+        self._show_page(self._page_widgets[page], _PAGE_TITLES[page], subtitle)
 
     def open_request(self, request_id: int) -> None:
         request = next(r for r in self._requests() if r.id == request_id)
-        self._select_group(request.group_id, request_id)
-        self._request_details.set_request(request)
+        group = self._select_group(request.group_id, request_id)
+        self._request = request
+        self._request_details.set_request(request, group)
+        self._request_panel.show_request(request, has_share=self._share_of(group) is not None)
+        self._side_panel.setCurrentWidget(self._request_panel)
         self._show_page(
             self._request_details,
             request.doc_name,
@@ -196,13 +231,26 @@ class MainWindow(QMainWindow):
         else:
             self.open_request(key)
 
-    def _open_new_group_dialog(self) -> None:
-        dialog = NewGroupDialog(self._session, self._data.users, self)
+    def _open_dialog(self, dialog: QDialog) -> None:
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.accepted.connect(lambda: show_not_implemented(self))
         dialog.open()
 
+    def _open_new_group_dialog(self) -> None:
+        self._open_dialog(NewGroupDialog(self._session, self._data.users, self))
+
+    def _open_save_share_dialog(self) -> None:
+        self._open_dialog(SaveShareDialog(self._group, self))
+
+    def _open_approve_dialog(self) -> None:
+        share = self._share_of(self._group)
+        self._open_dialog(ApproveRequestDialog(self._request, share, self))
+
+    def _open_reject_dialog(self) -> None:
+        self._open_dialog(RejectRequestDialog(self._request, self))
+
     def _show_page(self, widget: QWidget, title: str, subtitle: str = "") -> None:
-        self._title.setText(title)
+        self._title.set_full_text(title)
         self._subtitle.setText(subtitle)
         self._pages.setCurrentWidget(widget)
 
@@ -212,8 +260,21 @@ class MainWindow(QMainWindow):
         self._rail.select_group(group_id)
         self._sidebar.show_sections(group.name, self._group_sections(group), selected)
         self._members.show_group(group, self._online_user_ids())
-        self._members.show()
+        self._side_panel.show()
         return group
+
+    def _share_of(self, group: GroupDetail) -> LocalShare | None:
+        return next(
+            (share for share in self._data.shares if share.key_id == group.key_id), None
+        )
+
+    def _group_requests(self, group: GroupDetail) -> list[SignRequestDetail]:
+        """Requests of the group, starting from the newest."""
+        return sorted(
+            (request for request in self._requests() if request.group_id == group.id),
+            key=lambda request: request.created_at,
+            reverse=True,
+        )
 
     def _requests(self) -> list[SignRequestDetail]:
         return [*self._data.my_requests, *self._data.incoming_requests]
@@ -221,8 +282,8 @@ class MainWindow(QMainWindow):
     def _waiting_requests(self) -> list[SignRequestDetail]:
         return [
             request
-            for request in self._data.incoming_requests
-            if request.status is SignRequestStatus.PENDING
+            for request in self._requests()
+            if can_decide(request, self._session.user_id)
         ]
 
     def _online_user_ids(self) -> set[int]:
@@ -265,12 +326,7 @@ class MainWindow(QMainWindow):
         sections = [NavSection(tuple(pages))]
 
         waiting_ids = {request.id for request in self._waiting_requests()}
-        requests = sorted(
-            (request for request in self._requests() if request.group_id == group.id),
-            key=lambda request: request.created_at,
-            reverse=True,
-        )
-        if requests:
+        if requests := self._group_requests(group):
             sections.append(NavSection(
                 tuple(
                     NavItem(

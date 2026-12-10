@@ -1,4 +1,4 @@
-"""Polish labels of statuses and formatting of values shown in the tabs."""
+"""Polish labels of statuses and formatting of values shown in the views."""
 
 from datetime import datetime
 
@@ -28,10 +28,13 @@ SIGN_REQUEST_STATUS_LABELS = {
     SignRequestStatus.CANCELLED: "Anulowana",
     SignRequestStatus.EXPIRED: "Wygasła",
 }
+_MONTHS = ("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru")
 
 
 def format_datetime(value: datetime) -> str:
-    return value.strftime("%Y-%m-%d %H:%M")
+    """Format in the computer's time zone; the server sends UTC."""
+    local = value.astimezone()
+    return f"{local.day} {_MONTHS[local.month - 1]} {local.year}, {local.hour}:{local.minute:02}"
 
 
 def group_hex(value: str, size: int = 8) -> str:
