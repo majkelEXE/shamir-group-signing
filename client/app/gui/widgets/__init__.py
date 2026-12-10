@@ -10,6 +10,7 @@ from client.app.gui.widgets.labels import (
     SHARE_STATUS_LABELS,
     SIGN_REQUEST_STATUS_LABELS,
     format_datetime,
+    group_hex,
     short_hex,
 )
 from client.app.gui.widgets.share_curve import ShareCurve
@@ -30,6 +31,7 @@ __all__ = [
     "StatusLabel",
     "Table",
     "format_datetime",
+    "group_hex",
     "short_hex",
     "show_not_implemented",
 ]

@@ -27,6 +27,9 @@ class FileField(QWidget):
     def path(self) -> str:
         return self._path.text()
 
+    def clear(self) -> None:
+        self._path.clear()
+
     def _choose(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, self._caption, "", self._filter)
         if path:

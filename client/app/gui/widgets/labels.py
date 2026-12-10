@@ -13,13 +13,13 @@ GROUP_STATUS_LABELS = {
     GroupStatus.FAILED: "Tworzenie klucza nieudane",
 }
 INVITATION_STATUS_LABELS = {
-    InvitationStatus.PENDING: "Oczekuje",
-    InvitationStatus.ACCEPTED: "Zaakceptowane",
-    InvitationStatus.DECLINED: "Odrzucone",
+    InvitationStatus.PENDING: "Zaproszenie czeka",
+    InvitationStatus.ACCEPTED: "Zaproszenie przyjęte",
+    InvitationStatus.DECLINED: "Zaproszenie odrzucone",
 }
 SHARE_STATUS_LABELS = {
-    ShareStatus.AWAITING: "Niezapisany",
-    ShareStatus.SAVED: "Zapisany",
+    ShareStatus.AWAITING: "Udział niezapisany",
+    ShareStatus.SAVED: "Udział zapisany",
 }
 SIGN_REQUEST_STATUS_LABELS = {
     SignRequestStatus.PENDING: "Oczekuje",
@@ -32,6 +32,11 @@ SIGN_REQUEST_STATUS_LABELS = {
 
 def format_datetime(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M")
+
+
+def group_hex(value: str, size: int = 8) -> str:
+    """Split a long hexadecimal value into blocks, so that a label can wrap it."""
+    return " ".join(value[start:start + size] for start in range(0, len(value), size))
 
 
 def short_hex(value: str | None, length: int = 16) -> str:

@@ -7,7 +7,7 @@ import pytest
 from PySide6.QtGui import QColor, QFontDatabase, QFontMetrics
 from PySide6.QtSvg import QSvgRenderer
 
-from client.app.gui.theme import FONT_FAMILY, apply_theme, build_style_sheet, icon_path
+from client.app.gui.theme import FONT_FAMILY, build_style_sheet, icon_path
 from client.app.gui.theme.colors import AVATAR_COLORS, Color, avatar_color
 from client.app.gui.windows.login_window import LoginWindow
 
@@ -41,8 +41,6 @@ def test_team_members_have_different_avatar_colors():
 
 
 def test_bundled_font_covers_polish_letters(qt_app):
-    apply_theme(qt_app)
-
     assert FONT_FAMILY in QFontDatabase.families()
     metrics = QFontMetrics(qt_app.font())
     assert all(metrics.inFont(letter) for letter in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„”…—")

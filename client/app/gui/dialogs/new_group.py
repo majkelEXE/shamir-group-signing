@@ -1,25 +1,34 @@
-"""Form for proposing a new signing group."""
+"""Dialog for proposing a new signing group."""
+
+from collections.abc import Iterable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QDialog,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
+from client.app.core.session import Session
 from client.app.gui.widgets import Button, ButtonVariant, show_not_implemented
 from client.app.models import User
-from client.app.core.session import Session
 
 
-class NewGroupTab(QWidget):
-    def __init__(self, session: Session) -> None:
-        super().__init__()
+class NewGroupDialog(QDialog):
+    def __init__(
+        self, session: Session, users: Iterable[User], parent: QWidget | None = None
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Nowa grupa")
+        self.setMinimumWidth(560)
         self._session = session
 
         self._name = QLineEdit()
@@ -34,8 +43,16 @@ class NewGroupTab(QWidget):
         self._summary = QLabel()
         self._summary.setWordWrap(True)
 
-        self._submit = Button("Zaproponuj grupę", ButtonVariant.PRIMARY)
+        self._submit = Button("Wyślij zaproszenia", ButtonVariant.PRIMARY)
         self._submit.clicked.connect(lambda: show_not_implemented(self))
+        close = QPushButton("Wróć")
+        close.clicked.connect(self.reject)
+        close.setAutoDefault(False)
+        self._submit.setDefault(True)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(close)
+        buttons.addWidget(self._submit)
 
         hint = QLabel(
             "Jesteś członkiem grupy automatycznie. Klucz grupy powstanie, gdy wszyscy "
@@ -45,20 +62,23 @@ class NewGroupTab(QWidget):
         hint.setWordWrap(True)
 
         form = QFormLayout()
+        form.setHorizontalSpacing(24)
+        form.setVerticalSpacing(12)
         form.addRow("Nazwa grupy", self._name)
         form.addRow("Zaproś użytkowników", self._invitees)
         form.addRow("Próg k", self._threshold)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 28, 28, 28)
+        layout.setSpacing(16)
         layout.addWidget(hint)
         layout.addLayout(form)
         layout.addWidget(self._summary)
-        layout.addWidget(self._submit, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addStretch()
+        layout.addLayout(buttons)
+        self._add_users(users)
         self._update_form()
 
-    def set_users(self, users: list[User]) -> None:
-        self._invitees.clear()
+    def _add_users(self, users: Iterable[User]) -> None:
         for user in users:
             if user.id == self._session.user_id:
                 continue
@@ -68,7 +88,6 @@ class NewGroupTab(QWidget):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Unchecked)
             self._invitees.addItem(item)
-        self._update_form()
 
     def selected_invitee_ids(self) -> list[int]:
         return [

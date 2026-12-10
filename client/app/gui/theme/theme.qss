@@ -22,6 +22,27 @@ QLabel[role="title"] {
     font-weight: 800;
 }
 
+QLabel[role="heading"] {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QLabel[role="section"] {
+    color: ${text_muted};
+    font-size: 13px;
+    font-weight: 600;
+    padding: 14px 12px 4px 12px;
+}
+
+#memberPanel QLabel[role="section"] {
+    padding: 4px 0 0 0;
+}
+
+QLabel[role="caption"] {
+    color: ${text_muted};
+    font-size: 13px;
+}
+
 QLabel[role="field"] {
     font-weight: 600;
 }
@@ -88,6 +109,131 @@ QPushButton[variant="danger"]:hover {
 QPushButton:disabled, QPushButton[variant]:disabled {
     background: ${panel};
     color: ${text_muted};
+}
+
+/* Window frame */
+
+#rail, #sidebar, #memberPanel, #pageHeader, #userPanel {
+    border: none;
+}
+
+#rail {
+    background: ${rail};
+}
+
+#sidebar, #memberPanel {
+    background: ${panel};
+}
+
+#userPanel {
+    background: ${field};
+}
+
+#railSeparator {
+    background: ${background};
+    border-radius: 1px;
+}
+
+#pageHeader, #sidebarTitle {
+    border-bottom: 2px solid ${rail};
+}
+
+#sidebarTitle {
+    background: ${panel};
+    font-size: 17px;
+    font-weight: 600;
+    padding: 0 20px;
+}
+
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+/* Qt draws square corners when the radius exceeds half of the button. */
+QPushButton[variant="rail"] {
+    background: ${background};
+    color: ${text};
+    border: none;
+    border-radius: 25px;
+    padding: 0;
+    font-size: 16px;
+}
+
+QPushButton[variant="rail"]:hover {
+    background: ${button};
+    border-radius: 17px;
+}
+
+QPushButton[variant="rail"][invited="true"] {
+    background: transparent;
+    border: 2px dashed ${button};
+    color: ${text_muted};
+}
+
+QPushButton[variant="rail"]:checked {
+    background: ${text};
+    color: ${panel};
+    border: none;
+    border-radius: 17px;
+}
+
+QPushButton[variant="rail"]:focus {
+    border: 2px solid ${text_muted};
+}
+
+#railBadge, #navBadge {
+    background: ${error};
+    color: ${rail};
+    font-size: 12px;
+    font-weight: 800;
+}
+
+#railBadge {
+    border: 3px solid ${rail};
+    border-radius: 12px;
+    min-width: 18px;
+    max-height: 18px;
+    min-height: 18px;
+}
+
+#railBadge[kind="action"] {
+    background: ${warning};
+}
+
+#navBadge {
+    border-radius: 10px;
+    min-width: 20px;
+    max-height: 20px;
+    min-height: 20px;
+}
+
+QPushButton[variant="nav"] {
+    background: transparent;
+    color: ${text_muted};
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-weight: 500;
+    text-align: left;
+}
+
+QPushButton[variant="nav"]:hover {
+    background: ${background};
+    color: ${text};
+}
+
+QPushButton[variant="nav"]:checked {
+    background: ${card};
+    color: ${text};
+}
+
+QPushButton[variant="icon"] {
+    background: transparent;
+    padding: 0;
+}
+
+QPushButton[variant="icon"]:hover {
+    background: ${card};
 }
 
 /* Fields */

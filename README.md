@@ -182,7 +182,9 @@ client/
 │   ├── storage/           documents, keys, signatures and shares
 │   └── gui/
 │       ├── windows/       login and main windows
-│       ├── tabs/          main application views
+│       ├── shell/         group rail, sidebar and member panel of the main window
+│       ├── tabs/          views opened from the sidebar
+│       ├── dialogs/       dialogs such as proposing a new group
 │       ├── widgets/       shared GUI widgets
 │       ├── theme/         colors, style sheet, font and icons
 │       └── demo_data.py   sample data used before server integration

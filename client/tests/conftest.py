@@ -14,11 +14,15 @@ DEMO_PASSWORD = "demo-password"
 
 @pytest.fixture(scope="session")
 def qt_app():
-    """Application that draws in memory, so the tests need no display."""
+    """Themed application that draws in memory, so the tests need no display."""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtWidgets import QApplication
 
-    return QApplication.instance() or QApplication([])
+    from client.app.gui.theme import apply_theme
+
+    app = QApplication.instance() or QApplication([])
+    apply_theme(app)
+    return app
 
 
 @pytest.fixture
