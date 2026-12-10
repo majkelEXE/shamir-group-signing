@@ -184,6 +184,7 @@ client/
 │       ├── windows/       login and main windows
 │       ├── tabs/          main application views
 │       ├── widgets/       shared GUI widgets
+│       ├── theme/         colors, style sheet, font and icons
 │       └── demo_data.py   sample data used before server integration
 ├── demo.py                command-line cryptographic demo
 └── tests/

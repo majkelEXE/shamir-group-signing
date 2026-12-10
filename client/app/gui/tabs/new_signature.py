@@ -10,12 +10,18 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from client.app.gui.widgets import FileField, Table, format_datetime, show_not_implemented
+from client.app.gui.widgets import (
+    Button,
+    ButtonVariant,
+    FileField,
+    Table,
+    format_datetime,
+    show_not_implemented,
+)
 from client.app.models import GroupDetail, LocalShare, SignRequestStatus, SignRequestSummary
 from client.app.storage.documents import read_document
 
@@ -34,7 +40,7 @@ class NewSignatureTab(QWidget):
         self._password = QLineEdit()
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
         self._password.textChanged.connect(self._update_form)
-        self._send = QPushButton("Wyślij prośbę")
+        self._send = Button("Wyślij prośbę", ButtonVariant.PRIMARY)
         self._send.clicked.connect(lambda: show_not_implemented(self))
 
         form = QFormLayout()
@@ -49,7 +55,7 @@ class NewSignatureTab(QWidget):
 
         self._requests = Table(["Dokument", "Grupa", "Zebrane udziały", "Utworzono"])
         self._requests.itemSelectionChanged.connect(self._update_form)
-        self._cancel = QPushButton("Anuluj prośbę")
+        self._cancel = Button("Anuluj prośbę", ButtonVariant.DANGER)
         self._cancel.clicked.connect(lambda: show_not_implemented(self))
         cancel_row = QHBoxLayout()
         cancel_row.addWidget(self._cancel)

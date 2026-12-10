@@ -1,9 +1,9 @@
 """Offline verification of a detached signature with a group public key."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFormLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFormLayout, QLabel, QVBoxLayout, QWidget
 
-from client.app.gui.widgets import FileField, show_not_implemented
+from client.app.gui.widgets import Button, ButtonVariant, FileField, show_not_implemented
 
 
 class VerifyTab(QWidget):
@@ -21,7 +21,7 @@ class VerifyTab(QWidget):
             "Weryfikacja działa lokalnie. Nie wymaga połączenia z serwerem, konta ani udziałów."
         )
         hint.setWordWrap(True)
-        self._verify = QPushButton("Sprawdź podpis")
+        self._verify = Button("Sprawdź podpis", ButtonVariant.PRIMARY)
         self._verify.clicked.connect(lambda: show_not_implemented(self))
 
         form = QFormLayout()

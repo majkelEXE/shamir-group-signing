@@ -15,6 +15,8 @@ from client.app.gui.widgets import (
     GROUP_STATUS_LABELS,
     INVITATION_STATUS_LABELS,
     SHARE_STATUS_LABELS,
+    Button,
+    ButtonVariant,
     Table,
     show_not_implemented,
 )
@@ -36,10 +38,10 @@ class MyGroupsTab(QWidget):
         self._progress = QLabel()
         self._members = Table(["Członek", "Zaproszenie", "Udział"])
 
-        self._accept = QPushButton("Akceptuj")
-        self._decline = QPushButton("Odrzuć")
-        self._generate = QPushButton("Generuj klucz")
-        self._save_share = QPushButton("Zapisz udział…")
+        self._accept = Button("Akceptuj", ButtonVariant.PRIMARY)
+        self._decline = Button("Odrzuć", ButtonVariant.DANGER)
+        self._generate = Button("Generuj klucz", ButtonVariant.PRIMARY)
+        self._save_share = Button("Zapisz udział…", ButtonVariant.PRIMARY)
         self._export = QPushButton("Eksportuj klucz publiczny…")
         self._buttons = (
             self._accept, self._decline, self._generate, self._save_share, self._export

@@ -7,13 +7,12 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from client.app.gui.widgets import show_not_implemented
+from client.app.gui.widgets import Button, ButtonVariant, show_not_implemented
 from client.app.models import User
 from client.app.core.session import Session
 
@@ -29,11 +28,13 @@ class NewGroupTab(QWidget):
         self._invitees = QListWidget()
         self._invitees.itemChanged.connect(self._update_form)
         self._threshold = QSpinBox()
+        # QSpinBox ignores the padding set in the style sheet.
+        self._threshold.lineEdit().setTextMargins(12, 0, 0, 0)
         self._threshold.valueChanged.connect(self._update_form)
         self._summary = QLabel()
         self._summary.setWordWrap(True)
 
-        self._submit = QPushButton("Zaproponuj grupę")
+        self._submit = Button("Zaproponuj grupę", ButtonVariant.PRIMARY)
         self._submit.clicked.connect(lambda: show_not_implemented(self))
 
         hint = QLabel(

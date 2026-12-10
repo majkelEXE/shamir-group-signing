@@ -1,0 +1,277 @@
+QWidget {
+    color: ${text};
+    selection-background-color: ${button};
+    selection-color: ${text_strong};
+}
+
+QMainWindow, QDialog, QMessageBox, LoginWindow {
+    background: ${background};
+}
+
+QToolTip {
+    background: ${rail};
+    color: ${text};
+    border: none;
+    padding: 6px 10px;
+}
+
+/* Text */
+
+QLabel[role="title"] {
+    font-size: 32px;
+    font-weight: 800;
+}
+
+QLabel[role="field"] {
+    font-weight: 600;
+}
+
+QLabel[role="muted"] {
+    color: ${text_muted};
+}
+
+QLabel[role="lead"] {
+    color: ${text_muted};
+    font-size: 17px;
+}
+
+StatusLabel {
+    font-weight: 500;
+}
+
+StatusLabel[status="success"] {
+    color: ${success};
+}
+
+StatusLabel[status="error"] {
+    color: ${error};
+}
+
+/* Buttons */
+
+QPushButton {
+    background: ${button};
+    color: ${text_strong};
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background: ${button_hover};
+}
+
+QPushButton:focus {
+    border-color: ${text_muted};
+}
+
+QPushButton[variant="primary"] {
+    background: ${text};
+    color: ${panel};
+}
+
+QPushButton[variant="primary"]:hover {
+    background: ${text_strong};
+}
+
+QPushButton[variant="danger"] {
+    background: transparent;
+    color: ${error};
+}
+
+QPushButton[variant="danger"]:hover {
+    background: ${error};
+    color: ${rail};
+}
+
+QPushButton:disabled, QPushButton[variant]:disabled {
+    background: ${panel};
+    color: ${text_muted};
+}
+
+/* Fields */
+
+QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {
+    background: ${field};
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 9px 12px;
+    placeholder-text-color: ${text_muted};
+}
+
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border-color: ${text_muted};
+}
+
+QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
+    color: ${text_muted};
+}
+
+QSpinBox {
+    padding: 0;
+    min-height: 40px;
+}
+
+QSpinBox QLineEdit {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}
+
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 34px;
+    border: none;
+}
+
+QSpinBox::up-button {
+    subcontrol-position: top right;
+}
+
+QSpinBox::down-button {
+    subcontrol-position: bottom right;
+}
+
+QSpinBox::up-arrow {
+    image: url("${icons}/chevron-up.svg");
+    width: 14px;
+    height: 14px;
+}
+
+QSpinBox::down-arrow, QComboBox::down-arrow {
+    image: url("${icons}/chevron-down.svg");
+    width: 14px;
+    height: 14px;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 34px;
+}
+
+QComboBox QAbstractItemView {
+    background: ${field};
+    border: none;
+    padding: 6px;
+    outline: none;
+}
+
+/* Lists and tables */
+
+QListWidget, QTableWidget {
+    background: ${panel};
+    border: none;
+    border-radius: 12px;
+    padding: 6px;
+    outline: none;
+}
+
+QListWidget::item {
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: ${text_muted};
+}
+
+QListWidget::item:hover {
+    background: ${background};
+    color: ${text};
+}
+
+QListWidget::item:selected {
+    background: ${card};
+    color: ${text};
+}
+
+QListWidget::indicator {
+    width: 18px;
+    height: 18px;
+    border: 2px solid ${text_muted};
+    border-radius: 6px;
+}
+
+QListWidget::indicator:checked {
+    background: ${success};
+    border-color: ${success};
+    image: url("${icons}/check.svg");
+}
+
+QTableWidget::item {
+    padding: 0 12px;
+    border: none;
+}
+
+QTableWidget::item:selected {
+    background: ${button};
+    color: ${text_strong};
+}
+
+QHeaderView, QHeaderView::section, QTableCornerButton::section {
+    background: ${panel};
+    border: none;
+}
+
+QHeaderView::section {
+    color: ${text_muted};
+    font-weight: 600;
+    padding: 8px 15px;
+}
+
+/* Containers */
+
+QGroupBox {
+    background: ${card};
+    border: none;
+    border-radius: 14px;
+    margin-top: 30px;
+    padding: 14px;
+    font-weight: 600;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 4px 2px;
+}
+
+QStatusBar {
+    background: ${rail};
+    color: ${text_muted};
+}
+
+#loginArt {
+    background: ${panel};
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+}
+
+QScrollBar::handle {
+    background: ${button};
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical {
+    min-height: 32px;
+}
+
+QScrollBar::handle:horizontal {
+    min-width: 32px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}

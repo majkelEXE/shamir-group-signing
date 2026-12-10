@@ -10,12 +10,19 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from client.app.gui.widgets import Table, format_datetime, show_not_implemented
+from client.app.gui.widgets import (
+    Button,
+    ButtonVariant,
+    Status,
+    StatusLabel,
+    Table,
+    format_datetime,
+    show_not_implemented,
+)
 from client.app.models import SignRequestDetail
 
 
@@ -39,16 +46,15 @@ class IncomingRequestsTab(QWidget):
 
         self._digest = QLabel()
         self._digest.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self._digest_check = QLabel()
-        self._digest_check.setWordWrap(True)
+        self._digest_check = StatusLabel()
         self._preview = QPlainTextEdit()
         self._preview.setReadOnly(True)
         self._reason = QLineEdit()
         self._reason.setPlaceholderText("Powód odrzucenia (opcjonalnie)")
         self._reason.setMaxLength(500)
 
-        self._approve = QPushButton("Zatwierdź")
-        self._reject = QPushButton("Odrzuć")
+        self._approve = Button("Zatwierdź", ButtonVariant.PRIMARY)
+        self._reject = Button("Odrzuć", ButtonVariant.DANGER)
         buttons = QHBoxLayout()
         for button in (self._approve, self._reject):
             button.clicked.connect(lambda: show_not_implemented(self))
@@ -102,12 +108,13 @@ class IncomingRequestsTab(QWidget):
 
         digest_matches = sha256(request.doc_content).hexdigest() == request.doc_sha256
         if digest_matches:
-            self._digest_check.setText("Skrót pobranego dokumentu jest zgodny.")
-            self._digest_check.setStyleSheet("color: #2e7d32;")
-        else:
-            self._digest_check.setText(
-                "Skrót pobranego dokumentu się nie zgadza. Dokument został zmieniony "
-                "lub uszkodzony, więc nie można go zatwierdzić."
+            self._digest_check.show_message(
+                "Skrót pobranego dokumentu jest zgodny.", Status.SUCCESS
             )
-            self._digest_check.setStyleSheet("color: #c62828;")
+        else:
+            self._digest_check.show_message(
+                "Skrót pobranego dokumentu się nie zgadza. Dokument został zmieniony "
+                "lub uszkodzony, więc nie można go zatwierdzić.",
+                Status.ERROR,
+            )
         self._approve.setEnabled(digest_matches)

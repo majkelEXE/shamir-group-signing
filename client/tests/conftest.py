@@ -1,5 +1,6 @@
-"""File-output fault injection and demo password prompts shared by the client tests."""
+"""File-output fault injection, demo password prompts and Qt shared by the client tests."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,15 @@ from common.crypto import share_encryption
 
 
 DEMO_PASSWORD = "demo-password"
+
+
+@pytest.fixture(scope="session")
+def qt_app():
+    """Application that draws in memory, so the tests need no display."""
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

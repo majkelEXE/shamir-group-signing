@@ -1,8 +1,6 @@
 """Main window with side navigation between the application views."""
 
-from html import escape
-
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -22,6 +20,7 @@ from client.app.gui.tabs.my_shares import MySharesTab
 from client.app.gui.tabs.new_group import NewGroupTab
 from client.app.gui.tabs.new_signature import NewSignatureTab
 from client.app.gui.tabs.verify import VerifyTab
+from client.app.gui.widgets import Avatar
 from client.app.models import SignRequestStatus
 from client.app.core.session import Session
 
@@ -34,7 +33,7 @@ class MainWindow(QMainWindow):
     def __init__(self, session: Session) -> None:
         super().__init__()
         self.setWindowTitle("Grupowe podpisywanie dokumentów")
-        self.resize(960, 640)
+        self.resize(1180, 780)
 
         self._my_groups = MyGroupsTab(session)
         self._new_group = NewGroupTab(session)
@@ -53,7 +52,9 @@ class MainWindow(QMainWindow):
         )
 
         self._navigation = QListWidget()
-        self._navigation.setFixedWidth(200)
+        self._navigation.setFixedWidth(220)
+        # Without the style sheet applied first, the items get too little height.
+        self._navigation.ensurePolished()
         self._pages = QStackedWidget()
         for title, tab in tabs:
             self._navigation.addItem(title)
@@ -61,24 +62,32 @@ class MainWindow(QMainWindow):
         self._navigation.currentRowChanged.connect(self._pages.setCurrentIndex)
         self._navigation.setCurrentRow(0)
 
-        user_label = QLabel(f"Zalogowano jako: <b>{escape(session.username)}</b>")
+        user_label = QLabel(session.username)
+        user_label.setTextFormat(Qt.TextFormat.PlainText)
+        user_label.setProperty("role", "field")
         logout_button = QPushButton("Wyloguj")
         logout_button.clicked.connect(self.logout_requested.emit)
 
         header = QHBoxLayout()
+        header.setSpacing(12)
+        header.addWidget(Avatar(session.username))
         header.addWidget(user_label)
         header.addStretch()
         header.addWidget(logout_button)
 
         body = QHBoxLayout()
+        body.setSpacing(16)
         body.addWidget(self._navigation)
         body.addWidget(self._pages, stretch=1)
 
         central = QWidget()
         layout = QVBoxLayout(central)
+        layout.setContentsMargins(20, 16, 20, 20)
+        layout.setSpacing(16)
         layout.addLayout(header)
         layout.addLayout(body, stretch=1)
         self.setCentralWidget(central)
+        self._navigation.setFocus()
 
     def load_data(self, data: DemoData) -> None:
         """Fill every tab with groups, shares and signing requests."""
