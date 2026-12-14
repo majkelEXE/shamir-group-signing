@@ -157,7 +157,8 @@ common/                    used by both the server and the client
 │   ├── sss.py             Shamir Secret Sharing: Share, split_secret, reconstruct_secret
 │   ├── keys.py            ECDSA key generation, key ID and key validation
 │   ├── signatures.py      ECDSA/SHA-256 signing and verification
-│   └── serialization.py   JSON format of a share
+│   ├── serialization.py   JSON format of a share
+│   └── share_encryption.py password-based encryption of a share file
 └── tests/
 
 server/
@@ -212,12 +213,17 @@ python3 -m client.demo generate keyset --threshold 3 --shares 5
 `generate DIRECTORY [--threshold K] [--shares N]` generates a fresh P-256 key
 pair and splits the private scalar into `N` shares with threshold `K`. Defaults
 are 3 of 5. The output directory is created if missing; an existing directory
-is also accepted. The generated files are:
+is also accepted.
+
+Before the key is generated, the command asks twice for a separate password for
+each share, with at least 8 characters. The generated files are:
 
 - `public.pem`: PEM public key using SubjectPublicKeyInfo
-- `share-1.json` through `share-N.json`: individual, unencrypted JSON shares
+- `share-1.share` through `share-N.share`: individual shares, each encrypted
+  with its own password (Argon2id and AES-256-GCM)
 
-Existing output paths are rejected without overwriting them. Unrelated files
+Existing output paths are rejected without overwriting them, before any password
+is requested. Unrelated files
 in the directory are preserved. On failure, the command attempts to remove
 only files created by the current invocation, including a partially written
 public-key file. It also attempts to remove the output directory if it created
@@ -227,13 +233,18 @@ it; an existing directory is retained.
 
 ```sh
 python3 -m client.demo sign document.pdf keyset/public.pem \
-  keyset/share-1.json keyset/share-3.json keyset/share-5.json
+  keyset/share-1.share keyset/share-3.share keyset/share-5.share
 ```
 
-`sign DOCUMENT PUBLIC_KEY SHARE [SHARE ...] [--output SIGNATURE]` loads the
-selected shares and reconstructs the private key. At least `K` distinct shares
-with compatible metadata are required. Their key IDs and fields must match the
-supplied public key.
+`sign DOCUMENT PUBLIC_KEY SHARE [SHARE ...] [--output SIGNATURE]` first checks
+that every share file exists, is given once and is an encrypted share. It then
+asks for the password of each share, decrypts the shares and reconstructs the
+private key. An incorrect password or a modified share file stops signing, and
+the error names the file. At least `K` distinct shares with compatible metadata
+are required. Their key IDs and fields must match the supplied public key.
+
+Pressing Ctrl+C at a password prompt cancels the command with exit code 130.
+A forgotten share password cannot be recovered: that share is lost.
 
 The reconstructed key is validated against the public key before signing the
 document with ECDSA/SHA-256. The generated signature is verified before export.

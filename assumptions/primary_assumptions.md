@@ -10,8 +10,9 @@ Ten plik opisuje wspólne ustalenia dotyczące aplikacji. Ma odpowiedzieć na cz
 > **Stan projektu:** działa już lokalny mechanizm `generate → sign → verify`: generowanie klucza
 > ECDSA, podział przez SSS, odtworzenie klucza, podpis i weryfikacja. Istnieje też szkielet
 > serwera (FastAPI, SQLite i konta), ale jego adresy API nie są jeszcze zaimplementowane
-> i częściowo odpowiadają poprzednim założeniom (sekcja 13). GUI, JWT, WebSocket, tworzenie
-> klucza grupy, szyfrowanie plików udziałów i TLS pozostają do zrobienia.
+> i częściowo odpowiadają poprzednim założeniom (sekcja 13). Demo zapisuje udziały
+> w zaszyfrowanych plikach (sekcja 5.1). GUI, JWT, WebSocket, tworzenie klucza grupy i TLS
+> pozostają do zrobienia.
 
 ### Najważniejsze zasady w minutę
 
@@ -161,8 +162,8 @@ czy zalogowany użytkownik przesłał udział z przypisanym mu `x`. Nie dowodzi 
 wartość `y` jest poprawna — pełną zgodność serwer potwierdzi dopiero po odtworzeniu klucza
 i porównaniu go z publicznym kluczem grupy.
 
-Obecny kod demonstracyjny zapisuje udział jawnie. Docelowa aplikacja zapisuje go wyłącznie
-w zaszyfrowanym pliku (sekcja 5).
+Udział jest zapisywany na dysku wyłącznie w zaszyfrowanym pliku (sekcja 5). Tak robi już
+kod demonstracyjny; jawny format JSON pozostaje tylko wewnątrz szyfrogramu.
 
 ### 3.3. Hasło udziału
 
@@ -172,7 +173,7 @@ lub zatwierdzaniu prośby.
 
 ```text
 hasło udziału + losowa sól (osobna dla każdego pliku)
-        ↓ Argon2id albo scrypt
+        ↓ Argon2id (t = 3, 64 MiB, p = 4)
 klucz AES-256
         ↓ AES-GCM
 zaszyfrowany plik udziału
@@ -220,7 +221,7 @@ certyfikat serwera:
   plik dołączony do aplikacji, używany do przypięcia TLS
 
 zaszyfrowany plik dla każdej grupy:
-  jawnie: format, wersja, key_id, etykieta, parametry KDF, nonce
+  jawnie: format, wersja, key_id, etykieta, parametry KDF z solą, nonce
   zaszyfrowane: udział SSS
 ```
 
@@ -275,6 +276,13 @@ pełny klucz prywatny grupy, tylko na czas generowania albo podpisu
 
 -   **Jawne są tylko metadane.** Dzięki `key_id` i `label` aplikacja pokazuje listę udziałów
     i dopasowuje udział do prośby bez pytania o hasło.
+-   **Etykieta nie może zawierać znaków niewidocznych ani zmieniających wyświetlanie tekstu**
+    (znaki sterujące, formatujące — np. odwrócenie kierunku tekstu czy znaki o zerowej
+    szerokości — oraz separatory wierszy i akapitów). Aplikacja pokazuje ją jeszcze przed
+    odszyfrowaniem, więc nie może dać się nią oszukać co do tego, jaki to udział.
+-   **Hasło jest normalizowane do postaci Unicode NFC** przed wyliczeniem klucza i ma co
+    najmniej 8 znaków liczonych po normalizacji. To samo hasło wpisane na różnych systemach
+    daje więc ten sam klucz.
 -   **W środku `ciphertext` jest cały dotychczasowy JSON udziału** (`curve`, `field`, `format`,
     `key_id`, `threshold`, `version`, `x`, `y`).
 -   **Pola jawne są chronione przez AES-GCM jako AAD** (dodatkowe dane sprawdzane przy

@@ -10,6 +10,8 @@ from common.crypto.keys import SSS_FIELD
 from common.crypto.serialization import (
     MAX_SHARE_JSON_BYTES,
     deserialize_share,
+    dump_canonical_json,
+    load_strict_json,
     serialize_share,
 )
 from common.crypto.sss import Share
@@ -190,3 +192,43 @@ def test_codec_enforces_size_boundary(share):
         deserialize_share(at_limit + b" ")
     with pytest.raises(ValueError, match="size limit"):
         serialize_share(replace(share, key_id="k" * MAX_SHARE_JSON_BYTES))
+
+
+def test_canonical_json_is_independent_of_key_order():
+    first = dump_canonical_json({"b": 1, "a": {"d": "ż", "c": 2}}, 100, "Test")
+    second = dump_canonical_json({"a": {"c": 2, "d": "ż"}, "b": 1}, 100, "Test")
+
+    assert first == second == '{"a":{"c":2,"d":"ż"},"b":1}'.encode("utf-8")
+
+
+def test_canonical_json_enforces_size_limit_with_label():
+    encoded = dump_canonical_json({"a": 1}, 7, "Test")
+
+    assert len(encoded) == 7
+    with pytest.raises(ValueError, match="^Test JSON exceeds the size limit"):
+        dump_canonical_json({"a": 1}, 6, "Test")
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b'{"a":{"b":1,"b":2}}', "^Test JSON must not contain duplicate keys"),
+        (b'{"a":-Infinity}', "^Test JSON must not contain non-finite numbers"),
+        (b'{"a":"\xff"}', "^Test data must be valid UTF-8 JSON"),
+        (b"[" * 100_000 + b"]" * 100_000, "^Test data must be valid UTF-8 JSON"),
+    ],
+)
+def test_strict_json_rejects_unsafe_input_with_label(data, message):
+    with pytest.raises(ValueError, match=message):
+        load_strict_json(data, len(data), "Test")
+
+
+def test_strict_json_enforces_size_limit_with_label():
+    assert load_strict_json(b"{} ", 3, "Test") == {}
+    with pytest.raises(ValueError, match="^Test JSON exceeds the size limit"):
+        load_strict_json(b"{}  ", 3, "Test")
+
+
+def test_strict_json_requires_bytes():
+    with pytest.raises(TypeError, match="^Test JSON must be bytes"):
+        load_strict_json(bytearray(b"{}"), 10, "Test")
