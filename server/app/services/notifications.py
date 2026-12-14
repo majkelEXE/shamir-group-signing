@@ -50,6 +50,10 @@ class ConnectionHub:
         event = WsEvent(type="user_offline", user_id=user_id)
         await self.notify(others, event)
 
+        from server.app.services.key_creation import fail_generating_groups_for_user
+
+        await fail_generating_groups_for_user(user_id)
+
 
     def is_online(self, user_id: int) -> bool:
         """Return True when the user has an open connection."""
