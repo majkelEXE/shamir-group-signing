@@ -38,7 +38,7 @@ class GroupMember(Base):
     invitation_status: Mapped[InvitationStatus] = mapped_column(
         str_enum(InvitationStatus), default=InvitationStatus.PENDING
     )
-    share_x: Mapped[str | None] = mapped_column(String(132))
+    share_x: Mapped[str | None] = mapped_column(String(64))
     share_status: Mapped[ShareStatus] = mapped_column(
         str_enum(ShareStatus), default=ShareStatus.AWAITING
     )

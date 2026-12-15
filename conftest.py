@@ -3,7 +3,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from common.crypto.keys import field_for_curve
+from common.crypto.keys import SSS_FIELD
 from common.crypto.sss import Share
 
 
@@ -15,4 +15,4 @@ def key_pair():
 
 @pytest.fixture
 def share():
-    return Share(1, 8, 2, field_for_curve(ec.SECP256R1()), "test-key")
+    return Share(1, 8, 2, SSS_FIELD, "test-key")

@@ -24,7 +24,7 @@ def test_read_rejects_malformed_der(tmp_path, signature):
     path = tmp_path / "document.sig"
     path.write_bytes(signature)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not a valid DER-encoded ECDSA signature"):
         read_signature(path)
 
 
@@ -51,11 +51,18 @@ def test_export_rejects_symlink_without_changing_target(tmp_path, key_pair):
     assert target.read_bytes() == b"Existing target"
 
 
-@pytest.mark.parametrize("signature,error", [(b"", ValueError), (b"\x30\x00", ValueError), ("signature", TypeError)])
-def test_invalid_signature_is_rejected_before_creating_file(tmp_path, signature, error):
+@pytest.mark.parametrize(
+    "signature,error,message",
+    [
+        (b"", ValueError, "not a valid DER-encoded ECDSA signature"),
+        (b"\x30\x00", ValueError, "not a valid DER-encoded ECDSA signature"),
+        ("signature", TypeError, "must be bytes"),
+    ],
+)
+def test_invalid_signature_is_rejected_before_creating_file(tmp_path, signature, error, message):
     path = tmp_path / "document.sig"
 
-    with pytest.raises(error):
+    with pytest.raises(error, match=message):
         export_signature(path, signature)
 
     assert not path.exists()

@@ -15,12 +15,9 @@ from common.crypto.keys import public_key_to_fingerprint
 from client.app.storage.keys import export_public_key, import_public_key
 
 
-@pytest.mark.parametrize(
-    "curve,string_path",
-    [(ec.SECP256R1(), False), (ec.SECP384R1(), True), (ec.SECP521R1(), False)],
-)
-def test_public_key_round_trip_preserves_identity(tmp_path, curve, string_path):
-    public_key = ec.derive_private_key(67, curve).public_key()
+@pytest.mark.parametrize("string_path", [False, True])
+def test_public_key_round_trip_preserves_identity(tmp_path, key_pair, string_path):
+    public_key = key_pair[1]
     path = tmp_path / "public.pem"
     argument = str(path) if string_path else path
 
@@ -40,8 +37,9 @@ def test_import_rejects_malformed_pem(tmp_path):
         import_public_key(path)
 
 
-def test_import_rejects_unsupported_ec_curve(tmp_path):
-    public_key = ec.derive_private_key(67, ec.SECP256K1()).public_key()
+@pytest.mark.parametrize("curve", [ec.SECP256K1(), ec.SECP384R1(), ec.SECP521R1()])
+def test_import_rejects_unsupported_ec_curve(tmp_path, curve):
+    public_key = ec.derive_private_key(67, curve).public_key()
     path = tmp_path / "public.pem"
     path.write_bytes(public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
 
