@@ -4,11 +4,12 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from client.app.gui.demo_data import build_demo_data
-from client.app.gui.windows.login_window import LoginWindow
-from client.app.gui.windows.main_window import MainWindow
 from client.app.core.session import Session
 from client.app.core.settings import APPLICATION_NAME, ORGANIZATION_NAME, AppSettings
+from client.app.gui.demo_data import build_demo_data
+from client.app.gui.theme import apply_theme
+from client.app.gui.windows.login_window import LoginWindow
+from client.app.gui.windows.main_window import MainWindow
 
 
 def _demo_session(username: str) -> Session:
@@ -21,6 +22,7 @@ def main() -> int:
     app.setOrganizationName(ORGANIZATION_NAME)
     app.setApplicationName(APPLICATION_NAME)
     app.setApplicationDisplayName("Grupowe podpisywanie dokumentów")
+    apply_theme(app)
 
     settings = AppSettings()
     login_window = LoginWindow(settings.server_address)

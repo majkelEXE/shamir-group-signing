@@ -90,7 +90,8 @@ Enter the server address as `host:port`, for example `127.0.0.1:8000`.
 
 The GUI currently runs in demo mode: logging in through the server is not connected yet,
 so any username and password open the main window with sample data. Buttons requiring the
-server or encrypted share files display `Jeszcze niezaimplementowane`.
+server or encrypted share files display `Jeszcze niezaimplementowane`. Verifying a signature
+(`Weryfikacja podpisu`) already works, because it needs only local files.
 
 ### 6. Quickly test the server API
 
@@ -182,8 +183,11 @@ client/
 │   ├── storage/           documents, keys, signatures and shares
 │   └── gui/
 │       ├── windows/       login and main windows
-│       ├── tabs/          main application views
+│       ├── shell/         group rail, sidebar and side panels of the main window
+│       ├── views/         pages opened from the sidebar
+│       ├── dialogs/       new group, share passwords and rejection reason
 │       ├── widgets/       shared GUI widgets
+│       ├── theme/         colors, style sheet, font and icons
 │       └── demo_data.py   sample data used before server integration
 ├── demo.py                command-line cryptographic demo
 └── tests/

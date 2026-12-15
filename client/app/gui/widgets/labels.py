@@ -1,4 +1,4 @@
-"""Polish labels of statuses and formatting of values shown in the tabs."""
+"""Polish labels of statuses and formatting of values shown in the views."""
 
 from datetime import datetime
 
@@ -13,13 +13,13 @@ GROUP_STATUS_LABELS = {
     GroupStatus.FAILED: "Tworzenie klucza nieudane",
 }
 INVITATION_STATUS_LABELS = {
-    InvitationStatus.PENDING: "Oczekuje",
-    InvitationStatus.ACCEPTED: "Zaakceptowane",
-    InvitationStatus.DECLINED: "Odrzucone",
+    InvitationStatus.PENDING: "Zaproszenie czeka",
+    InvitationStatus.ACCEPTED: "Zaproszenie przyjęte",
+    InvitationStatus.DECLINED: "Zaproszenie odrzucone",
 }
 SHARE_STATUS_LABELS = {
-    ShareStatus.AWAITING: "Niezapisany",
-    ShareStatus.SAVED: "Zapisany",
+    ShareStatus.AWAITING: "Udział niezapisany",
+    ShareStatus.SAVED: "Udział zapisany",
 }
 SIGN_REQUEST_STATUS_LABELS = {
     SignRequestStatus.PENDING: "Oczekuje",
@@ -28,10 +28,18 @@ SIGN_REQUEST_STATUS_LABELS = {
     SignRequestStatus.CANCELLED: "Anulowana",
     SignRequestStatus.EXPIRED: "Wygasła",
 }
+_MONTHS = ("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru")
 
 
 def format_datetime(value: datetime) -> str:
-    return value.strftime("%Y-%m-%d %H:%M")
+    """Format in the computer's time zone; the server sends UTC."""
+    local = value.astimezone()
+    return f"{local.day} {_MONTHS[local.month - 1]} {local.year}, {local.hour}:{local.minute:02}"
+
+
+def group_hex(value: str, size: int = 8) -> str:
+    """Split a long hexadecimal value into blocks, so that a label can wrap it."""
+    return " ".join(value[start:start + size] for start in range(0, len(value), size))
 
 
 def short_hex(value: str | None, length: int = 16) -> str:

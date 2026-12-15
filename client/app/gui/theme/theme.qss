@@ -1,0 +1,427 @@
+QWidget {
+    color: ${text};
+    selection-background-color: ${button};
+    selection-color: ${text_strong};
+}
+
+QMainWindow, QDialog, QMessageBox, LoginWindow {
+    background: ${background};
+}
+
+QToolTip {
+    background: ${rail};
+    color: ${text};
+    border: none;
+    padding: 6px 10px;
+}
+
+/* Text */
+
+QLabel[role="title"] {
+    font-size: 32px;
+    font-weight: 800;
+}
+
+QLabel[role="headline"] {
+    font-size: 26px;
+    font-weight: 800;
+}
+
+QLabel[role="title3"] {
+    font-size: 19px;
+    font-weight: 600;
+}
+
+QLabel[role="mono"] {
+    color: ${text_muted};
+    font-family: "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", "Menlo", monospace;
+    font-size: 13px;
+}
+
+QLabel[role="heading"] {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+QLabel[role="section"] {
+    color: ${text_muted};
+    font-size: 13px;
+    font-weight: 600;
+    padding: 14px 12px 4px 12px;
+}
+
+#memberPanel QLabel[role="section"], #requestPanel QLabel[role="section"] {
+    padding: 4px 0 0 0;
+}
+
+QLabel[role="caption"] {
+    color: ${text_muted};
+    font-size: 13px;
+}
+
+QLabel[role="field"] {
+    font-weight: 600;
+}
+
+QLabel[role="muted"] {
+    color: ${text_muted};
+}
+
+QLabel[role="lead"] {
+    color: ${text_muted};
+    font-size: 17px;
+}
+
+StatusLabel, StatusTag {
+    font-weight: 500;
+}
+
+StatusLabel[status="success"], StatusTag[status="success"] {
+    color: ${success};
+}
+
+StatusLabel[status="error"], StatusTag[status="error"] {
+    color: ${error};
+}
+
+StatusLabel[status="warning"], StatusTag[status="warning"] {
+    color: ${warning};
+}
+
+StatusLabel[status="neutral"], StatusTag[status="neutral"] {
+    color: ${text_muted};
+}
+
+/* Buttons */
+
+QPushButton {
+    background: ${button};
+    color: ${text_strong};
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background: ${button_hover};
+}
+
+QPushButton:focus {
+    border-color: ${text_muted};
+}
+
+QPushButton[variant="primary"] {
+    background: ${text};
+    color: ${panel};
+}
+
+QPushButton[variant="primary"]:hover {
+    background: ${text_strong};
+}
+
+QPushButton[variant="danger"] {
+    background: transparent;
+    color: ${error};
+}
+
+QPushButton[variant="danger"]:hover {
+    background: ${error};
+    color: ${rail};
+}
+
+QPushButton:disabled, QPushButton[variant]:disabled {
+    background: ${panel};
+    color: ${text_muted};
+}
+
+/* Window frame */
+
+#rail, #sidebar, #memberPanel, #requestPanel, #pageHeader, #userPanel {
+    border: none;
+}
+
+#rail {
+    background: ${rail};
+}
+
+#sidebar, #memberPanel, #requestPanel {
+    background: ${panel};
+}
+
+#userPanel {
+    background: ${field};
+}
+
+#railSeparator {
+    background: ${background};
+    border-radius: 1px;
+}
+
+#pageHeader, #sidebarTitle {
+    border-bottom: 2px solid ${rail};
+}
+
+#sidebarTitle {
+    background: ${panel};
+    font-size: 17px;
+    font-weight: 600;
+    padding: 0 20px;
+}
+
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+/* Qt draws square corners when the radius exceeds half of the button. */
+QPushButton[variant="rail"] {
+    background: ${background};
+    color: ${text};
+    border: none;
+    border-radius: 25px;
+    padding: 0;
+    font-size: 16px;
+}
+
+QPushButton[variant="rail"]:hover {
+    background: ${button};
+    border-radius: 17px;
+}
+
+QPushButton[variant="rail"][invited="true"] {
+    background: transparent;
+    border: 2px dashed ${button};
+    color: ${text_muted};
+}
+
+QPushButton[variant="rail"]:checked {
+    background: ${text};
+    color: ${panel};
+    border: none;
+    border-radius: 17px;
+}
+
+QPushButton[variant="rail"]:focus {
+    border: 2px solid ${text_muted};
+}
+
+#railBadge, #navBadge {
+    background: ${error};
+    color: ${rail};
+    font-size: 12px;
+    font-weight: 800;
+}
+
+#railBadge {
+    border: 3px solid ${rail};
+    border-radius: 12px;
+    min-width: 18px;
+    max-height: 18px;
+    min-height: 18px;
+}
+
+#railBadge[kind="action"] {
+    background: ${warning};
+}
+
+#navBadge {
+    border-radius: 10px;
+    min-width: 20px;
+    max-height: 20px;
+    min-height: 20px;
+}
+
+QPushButton[variant="nav"] {
+    background: transparent;
+    color: ${text_muted};
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-weight: 500;
+    text-align: left;
+}
+
+QPushButton[variant="nav"]:hover {
+    background: ${background};
+    color: ${text};
+}
+
+QPushButton[variant="nav"]:checked {
+    background: ${card};
+    color: ${text};
+}
+
+QPushButton[variant="icon"] {
+    background: transparent;
+    padding: 0;
+}
+
+QPushButton[variant="icon"]:hover {
+    background: ${card};
+}
+
+#requestPanel QPushButton:disabled {
+    background: ${background};
+}
+
+/* Fields */
+
+QLineEdit, QPlainTextEdit {
+    background: ${field};
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 9px 12px;
+    placeholder-text-color: ${text_muted};
+}
+
+QLineEdit:focus, QPlainTextEdit:focus {
+    border-color: ${text_muted};
+}
+
+QLineEdit:disabled, QPlainTextEdit:disabled {
+    color: ${text_muted};
+}
+
+/* Containers */
+
+Card {
+    background: ${card};
+    border-radius: 16px;
+}
+
+QPushButton[variant="card"], QPushButton[variant="drop"], QPushButton[variant="invitee"] {
+    border-radius: 14px;
+    padding: 0;
+}
+
+QPushButton[variant="card"] {
+    background: ${card};
+}
+
+QPushButton[variant="card"]:hover {
+    background: ${card_hover};
+}
+
+QPushButton[variant="drop"] {
+    background: ${panel};
+    border: 2px dashed ${button};
+}
+
+QPushButton[variant="drop"][filled="true"] {
+    background: ${card};
+    border: 2px solid ${button};
+}
+
+QPushButton[variant="drop"]:hover, QPushButton[variant="drop"][dragging="true"],
+QPushButton[variant="drop"]:focus {
+    border-color: ${text};
+}
+
+QPushButton[variant="invitee"] {
+    background: ${field};
+}
+
+QPushButton[variant="invitee"]:hover {
+    background: ${panel};
+}
+
+#inviteeCheck {
+    border: 2px solid ${text_muted};
+    border-radius: 8px;
+}
+
+QPushButton[variant="step"] {
+    padding: 0;
+    font-size: 20px;
+}
+
+QPushButton[variant="chip"] {
+    background: ${card};
+    color: ${text_muted};
+    padding: 7px 15px;
+}
+
+QPushButton[variant="chip"]:hover {
+    color: ${text};
+}
+
+QPushButton[variant="chip"]:checked {
+    background: ${text};
+    color: ${panel};
+}
+
+QLineEdit {
+    min-height: 22px;
+}
+
+#documentPreview {
+    background: ${text};
+    color: ${panel};
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    font-size: 16px;
+    selection-background-color: ${button};
+}
+
+#verificationResult {
+    background: ${error};
+    border-radius: 16px;
+}
+
+#verificationResult[status="success"] {
+    background: ${success};
+}
+
+#verificationResult QLabel {
+    color: ${rail};
+}
+
+#toast {
+    background: ${text};
+    color: ${panel};
+    border-radius: 12px;
+    padding: 13px 22px;
+    font-weight: 600;
+}
+
+QStatusBar {
+    background: ${rail};
+    color: ${text_muted};
+}
+
+#loginArt {
+    background: ${panel};
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+}
+
+QScrollBar::handle {
+    background: ${button};
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical {
+    min-height: 32px;
+}
+
+QScrollBar::handle:horizontal {
+    min-width: 32px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}

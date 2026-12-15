@@ -2,14 +2,18 @@
 
 import re
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (
-    QFormLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtSvgWidgets import QSvgWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+
+from client.app.gui.theme import icon_path
+from client.app.gui.widgets import (
+    Button,
+    ButtonVariant,
+    ShareCurve,
+    Status,
+    StatusLabel,
+    make_label,
 )
 
 _ADDRESS_PATTERN = re.compile(r"^[A-Za-z0-9.\-]+:(\d{1,5})$")
@@ -33,7 +37,8 @@ class LoginWindow(QWidget):
     def __init__(self, server_address: str | None = None) -> None:
         super().__init__()
         self.setWindowTitle("Logowanie")
-        self.setMinimumWidth(360)
+        self.setMinimumSize(900, 620)
+        self.resize(1080, 700)
 
         self._address = QLineEdit(server_address or "")
         self._address.setPlaceholderText("192.168.1.100:8000")
@@ -41,33 +46,79 @@ class LoginWindow(QWidget):
         self._password = QLineEdit()
         self._password.setEchoMode(QLineEdit.EchoMode.Password)
 
-        self._error = QLabel()
-        self._error.setStyleSheet("color: #c62828;")
-        self._error.setWordWrap(True)
+        self._error = StatusLabel()
         self._error.hide()
 
-        self._login_button = QPushButton("Zaloguj")
+        self._login_button = Button("Zaloguj", ButtonVariant.PRIMARY)
         self._login_button.clicked.connect(self._submit)
         for field in (self._address, self._username, self._password):
             field.returnPressed.connect(self._submit)
 
-        form = QFormLayout()
-        form.addRow("Adres serwera", self._address)
-        form.addRow("Login", self._username)
-        form.addRow("Hasło", self._password)
-
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(self._error)
-        layout.addWidget(self._login_button)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_art(), stretch=11)
+        layout.addWidget(self._build_form(), stretch=10)
 
         (self._username if server_address else self._address).setFocus()
+
+    @staticmethod
+    def _build_art() -> QWidget:
+        art = QFrame()
+        art.setObjectName("loginArt")
+        layout = QVBoxLayout(art)
+        layout.setContentsMargins(48, 40, 48, 44)
+        layout.setSpacing(10)
+        layout.addWidget(ShareCurve(), stretch=1)
+        layout.addWidget(make_label("Jeden klucz,\nwielu właścicieli", "title"))
+        layout.addWidget(make_label(
+            "Trzy punkty wystarczą, żeby odtworzyć krzywą, a z nią klucz. "
+            "Dwa nie zdradzają niczego.",
+            "lead",
+        ))
+        return art
+
+    def _build_form(self) -> QWidget:
+        form = QWidget()
+        layout = QVBoxLayout(form)
+        layout.setContentsMargins(64, 40, 64, 40)
+        layout.setSpacing(8)
+        layout.addStretch()
+        layout.addWidget(make_label("Zaloguj się", "title"))
+        for text, field in (
+            ("Adres serwera", self._address),
+            ("Login", self._username),
+            ("Hasło", self._password),
+        ):
+            layout.addSpacing(12)
+            label = make_label(text, "field")
+            label.setBuddy(field)
+            layout.addWidget(label)
+            field.setMinimumHeight(48)
+            layout.addWidget(field)
+        layout.addSpacing(12)
+        layout.addWidget(self._error)
+        self._login_button.setMinimumHeight(50)
+        layout.addWidget(self._login_button)
+
+        lock = QSvgWidget(icon_path("lock"))
+        lock.setFixedSize(20, 20)
+        note = QHBoxLayout()
+        note.setSpacing(12)
+        note.addWidget(lock, alignment=Qt.AlignmentFlag.AlignTop)
+        note.addWidget(
+            make_label("Aplikacja połączy się tylko z serwerem, którego certyfikat zna.", "muted"),
+            stretch=1,
+        )
+        layout.addSpacing(12)
+        layout.addLayout(note)
+        layout.addStretch()
+        return form
 
     def show_error(self, message: str) -> None:
         """Display an error and let the user try again."""
         self.set_busy(False)
-        self._error.setText(message)
-        self._error.show()
+        self._error.show_message(message, Status.ERROR)
 
     def reset(self) -> None:
         """Prepare the form for a new login, keeping the address and username."""
