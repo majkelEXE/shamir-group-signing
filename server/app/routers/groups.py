@@ -1,13 +1,28 @@
 """Signing groups and share distribution."""
 
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from common.crypto.keys import (
+    SSS_FIELD,
+    generate_key_pair,
+    private_key_to_value,
+    public_key_to_fingerprint,
+)
+from common.crypto.serialization import serialize_share
+from common.crypto.sss import Share, split_secret
 from server.app.core.database import DbSession
-from server.app.models import Group, GroupMember, GroupStatus, InvitationStatus, User
-from server.app.core.placeholders import not_implemented
+from server.app.models import (
+    Group,
+    GroupMember,
+    GroupStatus,
+    InvitationStatus,
+    ShareStatus,
+    User,
+)
 from server.app.schemas import (
     GroupCreate,
     GroupDetail,
@@ -18,7 +33,12 @@ from server.app.schemas import (
     WsEventType,
 )
 from server.app.core.security import CurrentUser
+from server.app.services.key_creation import (
+    cancel_key_creation_timeout,
+    start_key_creation_timeout,
+)
 from server.app.services.notifications import hub
+from server.app.services.share_store import store
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -187,18 +207,124 @@ def decline_invitation(
 
 
 @router.post("/{group_id}/generate", status_code=status.HTTP_202_ACCEPTED)
-def generate_key(group_id: int, user: CurrentUser, db: DbSession) -> None:
+def generate_key(
+    group_id: int, user: CurrentUser, db: DbSession, background: BackgroundTasks
+) -> None:
     """Start creating the group key; proposer only, every member must be online."""
-    not_implemented()
+    group = _load_group(db, group_id, user.id)
+
+    if group.created_by != user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the group creator can generate the key",
+        )
+
+    if group.status not in (GroupStatus.READY, GroupStatus.FAILED):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Group must be ready or failed to generate a key",
+        )
+
+    for member in group.members:
+        if not hub.is_online(member.user_id):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "All group members must be online to generate the key",
+            )
+
+    if group.status is GroupStatus.FAILED:
+        for member in group.members:
+            member.share_x = None
+        db.flush()
+
+    private_key, public_key = generate_key_pair()
+    key_id = public_key_to_fingerprint(public_key)
+    shares = split_secret(
+        private_key_to_value(private_key),
+        group.threshold,
+        len(group.members),
+        SSS_FIELD,
+        key_id,
+    )
+
+    group.public_key_pem = public_key.public_bytes(
+        Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+    ).decode()
+    group.key_id = key_id
+    group.status = GroupStatus.GENERATING
+
+    shares_by_user: dict[int, Share] = {}
+    member_ids: list[int] = []
+    for member, share in zip(group.members, shares):
+        member.share_x = format(share.x, "x")
+        member.share_status = ShareStatus.AWAITING
+        shares_by_user[member.user_id] = share
+        member_ids.append(member.user_id)
+
+    db.commit()
+    store.put_group_shares(group.id, shares_by_user)
+    _notify(background, member_ids, WsEventType.SHARE_READY, group.id)
+    background.add_task(start_key_creation_timeout, group.id, key_id)
 
 
 @router.get("/{group_id}/my-share", response_model=SharePayload)
 def get_my_share(group_id: int, user: CurrentUser, db: DbSession) -> SharePayload:
     """Return the member's new share while the group key is being created."""
-    not_implemented()
+    group = _load_group(db, group_id, user.id)
+
+    if group.status is not GroupStatus.GENERATING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Group is not generating a key")
+
+    share = store.get_group_share(group.id, user.id)
+    if share is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Share is no longer available")
+
+    return SharePayload.model_validate_json(serialize_share(share))
 
 
 @router.post("/{group_id}/shares/ack", status_code=status.HTTP_204_NO_CONTENT)
-def acknowledge_share(group_id: int, user: CurrentUser, db: DbSession) -> None:
+def acknowledge_share(
+    group_id: int, user: CurrentUser, db: DbSession, background: BackgroundTasks
+) -> None:
     """Mark the member's share as saved on their computer."""
-    not_implemented()
+    group = _load_group(db, group_id, user.id)
+    if group.status is not GroupStatus.GENERATING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Group is not generating a key")
+
+    current_member = None
+    for member in group.members:
+        if member.user_id == user.id:
+            current_member = member
+            break
+
+    if current_member is None or current_member.share_status is ShareStatus.SAVED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Share already acknowledged")
+
+    removed = store.remove_group_share(group.id, user.id)
+    if not removed:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Share is no longer available")
+
+    current_member.share_status = ShareStatus.SAVED
+    db.flush()
+
+    still_awaiting = db.scalar(
+        select(func.count())
+        .select_from(GroupMember)
+        .where(
+            GroupMember.group_id == group_id,
+            GroupMember.share_status != ShareStatus.SAVED,
+        )
+    )
+
+    if still_awaiting == 0:
+        group.status = GroupStatus.ACTIVE
+        db.commit()
+        store.discard_group(group.id)
+        background.add_task(cancel_key_creation_timeout, group.id)
+
+        member_ids: list[int] = []
+        for member in group.members:
+            member_ids.append(member.user_id)
+        _notify(background, member_ids, WsEventType.GROUP_ACTIVE, group.id)
+    else:
+        db.commit()

@@ -33,7 +33,6 @@ def verify_password(password_hash: str, password: str) -> bool:
     except (VerificationError, InvalidHashError):
         return False
 
-
 def authenticate(db: Session, username: str, password: str) -> User | None:
     """Return the user for correct credentials, without revealing which part was wrong."""
     user = db.scalar(select(User).where(User.username == username))
@@ -54,30 +53,37 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer)],
-    db: DbSession,
-) -> User:
-    """Return the user identified by the bearer JWT, or respond with 401."""
-    unauthorized = HTTPException(
-        status.HTTP_401_UNAUTHORIZED,
-        "Invalid or expired token",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+def user_from_token(token: str, db: Session) -> User | None:
+    """Return the user identified by the JWT, or None if the token is invalid or expired."""
     try:
         payload = jwt.decode(
-            credentials.credentials,
+            token,
             settings.jwt_secret,
             algorithms=[settings.jwt_algorithm],
             options={"require": ["sub", "exp"]},
         )
         user_id = int(payload["sub"])
     except (jwt.InvalidTokenError, ValueError):
-        raise unauthorized from None
+        return None
 
-    user = db.get(User, user_id)
+    return db.get(User, user_id)
+
+
+
+def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer)],
+    db: DbSession,
+) -> User:
+    """Return the user identified by the bearer JWT, or respond with 401."""
+    user = user_from_token(credentials.credentials, db)
+
     if user is None:
-        raise unauthorized
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return user
 
 
