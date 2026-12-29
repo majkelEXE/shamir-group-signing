@@ -132,6 +132,11 @@ def build_demo_data(session: Session) -> DemoData:
             *((user, Decision.APPROVED, None) for user in approved_by),
             *((user, Decision.REJECTED, reason) for user, reason in rejected_by),
         ]
+        my_decision: Decision | None = None
+        for user, decision, _reason in decisions:
+            if user.id == me.id:
+                my_decision = decision
+                break
         return SignRequestDetail(
             id=request_id,
             group_id=group.id,
@@ -144,6 +149,7 @@ def build_demo_data(session: Session) -> DemoData:
             threshold=group.threshold,
             approvals=len(approved_by),
             rejections=len(rejected_by),
+            my_decision=my_decision,
             created_at=created_at,
             doc_content=content,
             responses=tuple(

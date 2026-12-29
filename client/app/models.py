@@ -121,6 +121,7 @@ class SignRequestSummary:
     threshold: int
     approvals: int
     rejections: int
+    my_decision: Decision | None
     created_at: datetime
 
 
